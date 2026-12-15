@@ -146,12 +146,18 @@ importers:
       '@offensor/data':
         specifier: workspace:*
         version: link:../../packages/data
+      '@offensor/evidence-schema':
+        specifier: workspace:*
+        version: link:../../packages/evidence-schema
       '@offensor/iam':
         specifier: workspace:*
         version: link:../../packages/iam
       '@offensor/platform-core':
         specifier: workspace:*
         version: link:../../packages/platform-core
+      '@offensor/proof':
+        specifier: workspace:*
+        version: link:../../packages/proof
     devDependencies:
       '@types/node':
         specifier: ^22.10.7

@@ -37,6 +37,36 @@ import {
   type Asset,
 } from "@offensor/assets";
 import { appendAudit, queryAudit, recordEvent, EventBus } from "@offensor/audit";
+import {
+  ingestEvidence,
+  listEvidence,
+  getEvidence,
+  verifyEvidence,
+  listVersions,
+  addRetest,
+  listRetests,
+  proofScore,
+  listFrameworks,
+  controlMapping,
+  listKeys,
+  getActiveKey,
+  rotateKey,
+  revokeKey,
+  buildPackage,
+  listExports,
+  serializePackage,
+  freshnessFor,
+  freshnessSummary,
+  type EvidenceSource,
+  type EvidenceFilter,
+  type StoredEvidence,
+  type Classification,
+} from "@offensor/proof";
+import type {
+  UnsignedEvidenceRecord,
+  Severity,
+  FindingStatus,
+} from "@offensor/evidence-schema";
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
@@ -131,6 +161,65 @@ function assetView(a: Asset) {
     createdAt: a.createdAt,
     updatedAt: a.updatedAt,
   };
+}
+
+// --- Proof helpers --------------------------------------------------------
+const EVIDENCE_SOURCES = ["engine", "arena", "elite", "manual"] as const;
+const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
+const STATUSES = ["open", "fixed", "accepted"] as const;
+
+function evidenceResource(orgId: OrgId, classification?: Classification) {
+  return {
+    type: "evidence" as const,
+    attributes: classification ? { orgId, classification } : { orgId },
+  };
+}
+
+/** Summary projection — safe for lists; no private material exists in a record. */
+function evidenceSummary(e: StoredEvidence) {
+  return {
+    id: e.id,
+    findingId: e.findingId,
+    version: e.version,
+    isCurrent: e.isCurrent,
+    source: e.source,
+    assetId: e.assetId,
+    severity: e.severity,
+    status: e.status,
+    proven: e.proven,
+    classification: e.classification,
+    finding: e.findingText,
+    merkleRoot: e.merkleRoot,
+    keyId: e.keyId,
+    issued: e.issued,
+    createdAt: e.createdAt,
+    freshness: freshnessFor(e.createdAt).freshness,
+  };
+}
+
+/** Detail projection — includes the full signed record for the viewer. */
+function evidenceDetail(e: StoredEvidence) {
+  return { ...evidenceSummary(e), supersedesId: e.supersedesId, record: e.record };
+}
+
+function parseEvidenceFilter(q: URLSearchParams): EvidenceFilter {
+  const f: EvidenceFilter = {};
+  const source = q.get("source");
+  if (source && (EVIDENCE_SOURCES as readonly string[]).includes(source)) f.source = source as EvidenceSource;
+  const severity = q.get("severity");
+  if (severity && (SEVERITIES as readonly string[]).includes(severity)) f.severity = severity as Severity;
+  const status = q.get("status");
+  if (status && (STATUSES as readonly string[]).includes(status)) f.status = status as FindingStatus;
+  const assetId = q.get("assetId");
+  if (assetId) f.assetId = assetId;
+  const search = q.get("search");
+  if (search) f.search = search;
+  const limit = q.get("limit");
+  if (limit && Number.isFinite(Number(limit))) f.limit = Number(limit);
+  const offset = q.get("offset");
+  if (offset && Number.isFinite(Number(offset))) f.offset = Number(offset);
+  if (q.get("history") === "true") f.currentOnly = false;
+  return f;
 }
 
 export function buildRouter(services: AppServices): Router {
@@ -245,7 +334,7 @@ export function buildRouter(services: AppServices): Router {
     pattern: "/assets/:id",
     requireAuth: true,
     handler: authed(async (ctx) => {
-      const asset = await getAsset(ctx.auth.tenant, ctx.params.id as never);
+      const asset = await getAsset(ctx.auth.tenant, ctx.params.id! as never);
       if (!asset) throw new NotFoundError("asset not found");
       authorize(ctx.auth.subject, "read", assetResource(ctx.auth.orgId, asset.classification));
       return json(200, { asset: assetView(asset) });
@@ -257,7 +346,7 @@ export function buildRouter(services: AppServices): Router {
     pattern: "/assets/:id",
     requireAuth: true,
     handler: authed(async (ctx) => {
-      const existing = await getAsset(ctx.auth.tenant, ctx.params.id as never);
+      const existing = await getAsset(ctx.auth.tenant, ctx.params.id! as never);
       if (!existing) throw new NotFoundError("asset not found");
       authorize(ctx.auth.subject, "update", assetResource(ctx.auth.orgId, existing.classification));
       const b = asRecord(ctx.body);
@@ -281,7 +370,7 @@ export function buildRouter(services: AppServices): Router {
     pattern: "/assets/:id/archive",
     requireAuth: true,
     handler: authed(async (ctx) => {
-      const existing = await getAsset(ctx.auth.tenant, ctx.params.id as never);
+      const existing = await getAsset(ctx.auth.tenant, ctx.params.id! as never);
       if (!existing) throw new NotFoundError("asset not found");
       authorize(ctx.auth.subject, "update", assetResource(ctx.auth.orgId, existing.classification));
       const asset = await archiveAsset(ctx.auth.tenant, existing.id);
@@ -304,6 +393,251 @@ export function buildRouter(services: AppServices): Router {
       authorize(ctx.auth.subject, "read", { type: "audit", attributes: { orgId: ctx.auth.orgId } });
       const entries = await queryAudit(ctx.auth.tenant, {});
       return json(200, { entries });
+    }),
+  });
+
+  // --- Proof: dashboard overview -----------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/proof/overview",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", evidenceResource(ctx.auth.orgId));
+      const pctx = ctx.auth.tenant;
+      const [score, page, active] = await Promise.all([
+        proofScore(pctx),
+        listEvidence(pctx, { limit: 500 }),
+        getActiveKey(pctx),
+      ]);
+      const byStatus: Record<string, number> = { open: 0, fixed: 0, accepted: 0 };
+      for (const e of page.items) byStatus[e.status] = (byStatus[e.status] ?? 0) + 1;
+      const freshness = freshnessSummary(page.items.map((e) => e.createdAt));
+      return json(200, {
+        score: {
+          modelVersion: score.modelVersion,
+          score: score.score,
+          findings: score.findings,
+          openProven: score.openProven,
+          verifiedFixed: score.verifiedFixed,
+          evidenceCoverage: score.evidenceCoverage,
+          bySeverity: score.bySeverity,
+        },
+        freshness,
+        totals: { evidence: page.total, byStatus },
+        signingKey: active ? { id: active.id, status: active.status, createdAt: active.createdAt } : null,
+      });
+    }),
+  });
+
+  // --- Proof: evidence repository ----------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/proof/evidence",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", evidenceResource(ctx.auth.orgId));
+      const page = await listEvidence(ctx.auth.tenant, parseEvidenceFilter(ctx.query));
+      return json(200, {
+        evidence: page.items.map(evidenceSummary),
+        total: page.total,
+        limit: page.limit,
+        offset: page.offset,
+      });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/proof/evidence",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      const b = asRecord(ctx.body);
+      const source = reqStr(b, "source") as EvidenceSource;
+      if (!(EVIDENCE_SOURCES as readonly string[]).includes(source)) {
+        throw new ValidationError(`invalid evidence source: ${source}`);
+      }
+      if (typeof b.record !== "object" || b.record === null) {
+        throw new ValidationError("'record' (offensor.evidence/v1, unsigned) is required");
+      }
+      const classification = (typeof b.classification === "string" ? b.classification : "confidential") as Classification;
+      authorize(ctx.auth.subject, "create", evidenceResource(ctx.auth.orgId, classification));
+      const stored = await ingestEvidence(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          source,
+          record: b.record as UnsignedEvidenceRecord,
+          classification,
+          ...(typeof b.assetId === "string" ? { assetId: b.assetId } : {}),
+        },
+      );
+      return json(201, { evidence: evidenceDetail(stored) });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/proof/evidence/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      const stored = await getEvidence(ctx.auth.tenant, ctx.params.id!);
+      if (!stored) throw new NotFoundError("evidence not found");
+      authorize(ctx.auth.subject, "read", evidenceResource(ctx.auth.orgId, stored.classification));
+      return json(200, { evidence: evidenceDetail(stored) });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/proof/evidence/:id/verify",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      const stored = await getEvidence(ctx.auth.tenant, ctx.params.id!);
+      if (!stored) throw new NotFoundError("evidence not found");
+      authorize(ctx.auth.subject, "read", evidenceResource(ctx.auth.orgId, stored.classification));
+      const result = await verifyEvidence(ctx.auth.tenant, ctx.params.id!);
+      return json(200, { verification: result });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/proof/findings/:findingId/versions",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", evidenceResource(ctx.auth.orgId));
+      const versions = await listVersions(ctx.auth.tenant, ctx.params.findingId!);
+      if (versions.length === 0) throw new NotFoundError("finding not found");
+      return json(200, { versions: versions.map(evidenceSummary) });
+    }),
+  });
+
+  // --- Proof: retests -----------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/proof/findings/:findingId/retests",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", { type: "finding", attributes: { orgId: ctx.auth.orgId } });
+      const retests = await listRetests(ctx.auth.tenant, ctx.params.findingId!);
+      return json(200, { retests });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/proof/findings/:findingId/retests",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", { type: "finding", attributes: { orgId: ctx.auth.orgId } });
+      const b = asRecord(ctx.body);
+      if (typeof b.passed !== "boolean") throw new ValidationError("'passed' (boolean) is required");
+      const entry = await addRetest(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.findingId!,
+        {
+          passed: b.passed,
+          ...(typeof b.round === "number" ? { round: b.round } : {}),
+          ...(typeof b.notes === "string" ? { notes: b.notes } : {}),
+        },
+      );
+      return json(201, { retest: entry });
+    }),
+  });
+
+  // --- Proof: score, frameworks, mapping ---------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/proof/score",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", evidenceResource(ctx.auth.orgId));
+      const score = await proofScore(ctx.auth.tenant);
+      return json(200, { score });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/proof/frameworks",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", evidenceResource(ctx.auth.orgId));
+      const frameworks = await listFrameworks(ctx.auth.tenant);
+      return json(200, { frameworks });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/proof/mapping",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", evidenceResource(ctx.auth.orgId));
+      const mapping = await controlMapping(ctx.auth.tenant);
+      return json(200, { mapping });
+    }),
+  });
+
+  // --- Proof: signing-key management (admin/owner) -----------------------
+  router.add({
+    method: "GET",
+    pattern: "/proof/keys",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", evidenceResource(ctx.auth.orgId));
+      const keys = await listKeys(ctx.auth.tenant);
+      return json(200, { keys });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/proof/keys/rotate",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", evidenceResource(ctx.auth.orgId));
+      const result = await rotateKey({ ...ctx.auth.tenant, principal: ctx.auth.principal });
+      return json(200, result);
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/proof/keys/:id/revoke",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", evidenceResource(ctx.auth.orgId));
+      const key = await revokeKey({ ...ctx.auth.tenant, principal: ctx.auth.principal }, ctx.params.id!);
+      if (!key) throw new NotFoundError("signing key not found");
+      return json(200, { key });
+    }),
+  });
+
+  // --- Proof: export packages --------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/proof/exports",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", evidenceResource(ctx.auth.orgId));
+      const exports = await listExports(ctx.auth.tenant);
+      return json(200, { exports });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/proof/exports",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", evidenceResource(ctx.auth.orgId));
+      const b = ctx.body && typeof ctx.body === "object" ? (ctx.body as Record<string, unknown>) : {};
+      const filter = (typeof b.filter === "object" && b.filter !== null ? b.filter : {}) as Parameters<typeof buildPackage>[1];
+      const { id, package: pkg } = await buildPackage(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        filter,
+      );
+      return json(201, { id, manifest: pkg.manifest, package: pkg, serialized: serializePackage(pkg) });
     }),
   });
 
