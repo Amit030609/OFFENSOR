@@ -7,7 +7,7 @@ cannot be genuinely stood up here is marked 🚧 Blocked, never Done.
 
 Status legend: ✅ Done · 🟡 In progress · ⬜ Not started · 🚧 Blocked (needs infra/creds)
 
-_Last updated: 2026-12-15 · whole monorepo gate: typecheck + build + **111 tests** green_
+_Last updated: 2026-12-15 · whole monorepo gate: typecheck + build + **129 tests** green_
 
 ## M0 — Shared foundations
 | Item | Status | Notes |
@@ -22,9 +22,9 @@ _Last updated: 2026-12-15 · whole monorepo gate: typecheck + build + **111 test
 | IAM: authorize() = RBAC ∧ ABAC | ✅ | Single decision point (7 tests) |
 | IAM: SSO (OIDC/SAML with real IdP) | 🚧 | Needs IdP tenant + client credentials |
 | Org / user / membership model | ✅ | organizations, workspaces, users, org_memberships; membership isolation DB-tested |
-| Shared asset model | ⬜ | Next (assets package) |
-| Audit log (append-only) | ⬜ | Next (audit package) |
-| Event bus | ⬜ | Next (audit package) |
+| Shared asset model | ✅ | `@offensor/assets`: tenant-scoped inventory (10 kinds, classification, filters, archive); RLS isolation tested |
+| Audit log (append-only) | ✅ | `@offensor/audit`: RLS + DB trigger immutability + app-role REVOKE; tamper attempts rejected (tested both layers) |
+| Event bus | ✅ | In-process typed bus + transactional outbox (domain_events) with at-least-once drain; isolation tested |
 | Notification + workflow engine | ⬜ | |
 | API gateway | ⬜ | Next (api service) |
 | Design system — brand tokens | 🟡 | Real Offensor palette/typography extracted from offensor.com |

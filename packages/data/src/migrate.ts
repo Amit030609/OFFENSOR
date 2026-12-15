@@ -38,8 +38,15 @@ export async function runMigrations(
   const applied: string[] = [];
   const skipped: string[] = [];
 
+  // Fixed advisory-lock key so concurrent migration runners (e.g. several test
+  // suites starting at once) serialise instead of racing on CREATE TABLE.
+  const LOCK_KEY = 490274658;
+
   const client = await pool.connect();
+  let locked = false;
   try {
+    await client.query("SELECT pg_advisory_lock($1)", [LOCK_KEY]);
+    locked = true;
     await client.query(`
       CREATE TABLE IF NOT EXISTS _schema_migrations (
         name        text PRIMARY KEY,
@@ -81,6 +88,13 @@ export async function runMigrations(
       }
     }
   } finally {
+    if (locked) {
+      try {
+        await client.query("SELECT pg_advisory_unlock($1)", [LOCK_KEY]);
+      } catch {
+        /* lock is released on disconnect regardless */
+      }
+    }
     client.release();
   }
 
