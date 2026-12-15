@@ -1,0 +1,34 @@
+{
+  "name": "@offensor/api",
+  "version": "0.1.0",
+  "description": "Offensor API gateway: auth, tenant resolution, RBAC/ABAC enforcement, audit.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node --env-file-if-exists=../../.env dist/main.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@offensor/platform-core": "workspace:*",
+    "@offensor/data": "workspace:*",
+    "@offensor/iam": "workspace:*",
+    "@offensor/assets": "workspace:*",
+    "@offensor/audit": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "vitest": "^3.0.5"
+  }
+}

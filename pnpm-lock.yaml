@@ -104,6 +104,31 @@ importers:
         specifier: ^3.0.5
         version: 3.2.7(@types/node@22.20.8)
 
+  services/api:
+    dependencies:
+      '@offensor/assets':
+        specifier: workspace:*
+        version: link:../../packages/assets
+      '@offensor/audit':
+        specifier: workspace:*
+        version: link:../../packages/audit
+      '@offensor/data':
+        specifier: workspace:*
+        version: link:../../packages/data
+      '@offensor/iam':
+        specifier: workspace:*
+        version: link:../../packages/iam
+      '@offensor/platform-core':
+        specifier: workspace:*
+        version: link:../../packages/platform-core
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.7
+        version: 22.20.8
+      vitest:
+        specifier: ^3.0.5
+        version: 3.2.7(@types/node@22.20.8)
+
 packages:
 
   '@esbuild/aix-ppc64@0.28.2':

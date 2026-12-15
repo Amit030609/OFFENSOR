@@ -109,6 +109,17 @@ export async function listMembers(ctx: TenantContext): Promise<Member[]> {
   });
 }
 
+/** The role a user holds in a specific org, or null. Control plane (per-request authz). */
+export async function roleForUserInOrg(userId: UserIdT, orgId: OrgIdT): Promise<Role | null> {
+  return withAdmin(async (db) => {
+    const row = await db.maybeOne<{ role: string }>(
+      `SELECT role FROM org_memberships WHERE user_id = $1 AND org_id = $2`,
+      [userId, orgId],
+    );
+    return row ? (row.role as Role) : null;
+  });
+}
+
 /** Roles a user holds across all orgs (control plane; used during login). */
 export async function membershipsForUser(
   userId: UserIdT,

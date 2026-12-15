@@ -7,7 +7,7 @@ cannot be genuinely stood up here is marked 🚧 Blocked, never Done.
 
 Status legend: ✅ Done · 🟡 In progress · ⬜ Not started · 🚧 Blocked (needs infra/creds)
 
-_Last updated: 2026-12-15 · whole monorepo gate: typecheck + build + **129 tests** green_
+_Last updated: 2026-12-15 · whole monorepo gate: typecheck + build + **140 tests** green_
 
 ## M0 — Shared foundations
 | Item | Status | Notes |
@@ -25,8 +25,8 @@ _Last updated: 2026-12-15 · whole monorepo gate: typecheck + build + **129 test
 | Shared asset model | ✅ | `@offensor/assets`: tenant-scoped inventory (10 kinds, classification, filters, archive); RLS isolation tested |
 | Audit log (append-only) | ✅ | `@offensor/audit`: RLS + DB trigger immutability + app-role REVOKE; tamper attempts rejected (tested both layers) |
 | Event bus | ✅ | In-process typed bus + transactional outbox (domain_events) with at-least-once drain; isolation tested |
-| Notification + workflow engine | ⬜ | |
-| API gateway | ⬜ | Next (api service) |
+| Notification + workflow engine | ⬜ | Deferred to a later milestone |
+| API gateway | ✅ | `@offensor/api`: dependency-free HTTP core, bearer auth → session → role → ABAC subject, authorize() on every route, audit + events; 11 E2E tests over real HTTP + DB |
 | Design system — brand tokens | 🟡 | Real Offensor palette/typography extracted from offensor.com |
 | Design system — primitives (buttons, tables, status) | ⬜ | |
 
