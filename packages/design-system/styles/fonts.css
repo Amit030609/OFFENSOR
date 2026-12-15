@@ -1,0 +1,18 @@
+/* Offensor typefaces — Geist (sans) and Geist Mono, self-hosted (woff2).
+   Paths are relative to this file: styles/ and assets/ are siblings. */
+
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../assets/fonts/geist.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../assets/fonts/geist-mono.woff2") format("woff2");
+}

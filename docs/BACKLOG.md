@@ -27,8 +27,8 @@ _Last updated: 2026-12-15 · whole monorepo gate: typecheck + build + **140 test
 | Event bus | ✅ | In-process typed bus + transactional outbox (domain_events) with at-least-once drain; isolation tested |
 | Notification + workflow engine | ⬜ | Deferred to a later milestone |
 | API gateway | ✅ | `@offensor/api`: dependency-free HTTP core, bearer auth → session → role → ABAC subject, authorize() on every route, audit + events; 11 E2E tests over real HTTP + DB |
-| Design system — brand tokens | 🟡 | Real Offensor palette/typography extracted from offensor.com |
-| Design system — primitives (buttons, tables, status) | ⬜ | |
+| Design system — brand tokens | ✅ | `@offensor/design-system`: real offensor.com palette (verbatim) + Geist, typed tokens ↔ CSS vars (consistency + WCAG contrast tested) |
+| Design system — primitives (buttons, tables, status) | ✅ | Pill buttons, cards, severity pills, tables, forms, obsidian app shell w/ real logo, responsive; rendered gallery verified |
 
 ## M1 — Offensor Proof + Evidence Schema
 | Item | Status | Notes |

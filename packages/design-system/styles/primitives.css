@@ -1,0 +1,184 @@
+/* Offensor UI primitives. Reusable, brand-faithful component classes built only
+   on the --ofs-* tokens, so every product shares one visual language. Prefixed
+   `ofs-` to avoid collisions. No framework required. */
+
+.ofs-root,
+.ofs-root * {
+  box-sizing: border-box;
+}
+
+.ofs-root {
+  font-family: var(--ofs-font-sans);
+  font-size: var(--ofs-fs-base);
+  line-height: var(--ofs-lh-normal);
+  color: var(--ofs-text);
+  background: var(--ofs-bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.ofs-mono { font-family: var(--ofs-font-mono); }
+.ofs-muted { color: var(--ofs-text-muted); }
+
+/* Headings / display */
+.ofs-display {
+  font-size: var(--ofs-fs-display);
+  line-height: var(--ofs-lh-tight);
+  font-weight: var(--ofs-fw-semibold);
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.ofs-h1 { font-size: var(--ofs-fs-xl); font-weight: var(--ofs-fw-semibold); letter-spacing: -0.01em; margin: 0; }
+.ofs-h2 { font-size: var(--ofs-fs-lg); font-weight: var(--ofs-fw-semibold); margin: 0; }
+.ofs-eyebrow {
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-fs-xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ofs-text-muted);
+}
+
+/* ---- Buttons (pill) ------------------------------------------------------ */
+.ofs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ofs-sp-2);
+  padding: 10px 18px;
+  font-family: var(--ofs-font-sans);
+  font-size: var(--ofs-fs-base);
+  font-weight: var(--ofs-fw-medium);
+  line-height: 1;
+  border-radius: var(--ofs-radius-pill);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background var(--ofs-motion-fast) var(--ofs-ease),
+    border-color var(--ofs-motion-fast) var(--ofs-ease),
+    transform var(--ofs-motion-fast) var(--ofs-ease);
+  text-decoration: none;
+  user-select: none;
+}
+.ofs-btn:active { transform: translateY(1px); }
+.ofs-btn:focus-visible { outline: 2px solid var(--ofs-focus); outline-offset: 2px; }
+.ofs-btn[disabled], .ofs-btn.is-disabled { opacity: 0.5; pointer-events: none; }
+
+/* Primary = iron accent with near-white label (bold for AA-large contrast). */
+.ofs-btn--primary { background: var(--ofs-accent); color: var(--ofs-accent-text); font-weight: var(--ofs-fw-semibold); }
+.ofs-btn--primary:hover { background: #E8341F; }
+
+.ofs-btn--inverse { background: var(--ofs-obsidian); color: var(--ofs-paper); }
+.ofs-btn--inverse:hover { background: #1b1d23; }
+
+.ofs-btn--ghost { background: transparent; color: var(--ofs-text); border-color: var(--ofs-border-strong); }
+.ofs-btn--ghost:hover { background: rgba(10, 11, 14, 0.04); }
+
+.ofs-btn--sm { padding: 6px 12px; font-size: var(--ofs-fs-sm); }
+
+/* ---- Cards --------------------------------------------------------------- */
+.ofs-card {
+  background: var(--ofs-surface);
+  border: 1px solid var(--ofs-border);
+  border-radius: var(--ofs-radius-lg);
+  padding: var(--ofs-sp-6);
+  box-shadow: var(--ofs-shadow-sm);
+}
+.ofs-card__title { font-size: var(--ofs-fs-md); font-weight: var(--ofs-fw-semibold); margin: 0 0 var(--ofs-sp-2); }
+
+/* ---- Status / severity pills -------------------------------------------- */
+.ofs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ofs-sp-2);
+  padding: 3px 10px;
+  border-radius: var(--ofs-radius-pill);
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-fs-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid var(--ofs-border);
+  color: var(--ofs-text);
+  background: var(--ofs-card);
+}
+.ofs-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ofs-pill--critical { color: var(--ofs-critical); border-color: rgba(255, 61, 46, 0.35); background: rgba(255, 61, 46, 0.07); }
+.ofs-pill--high { color: var(--ofs-high); border-color: rgba(232, 85, 47, 0.35); background: rgba(232, 85, 47, 0.07); }
+.ofs-pill--medium { color: var(--ofs-medium); border-color: rgba(200, 137, 43, 0.35); background: rgba(200, 137, 43, 0.08); }
+.ofs-pill--low { color: var(--ofs-low); border-color: rgba(74, 122, 82, 0.35); background: rgba(74, 122, 82, 0.08); }
+.ofs-pill--info { color: var(--ofs-info); }
+.ofs-pill--success { color: var(--ofs-success); border-color: rgba(46, 125, 82, 0.35); background: rgba(46, 125, 82, 0.08); }
+
+/* ---- Tables -------------------------------------------------------------- */
+.ofs-table { width: 100%; border-collapse: collapse; font-size: var(--ofs-fs-sm); }
+.ofs-table th {
+  text-align: left;
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ofs-text-muted);
+  font-weight: var(--ofs-fw-regular);
+  padding: var(--ofs-sp-3) var(--ofs-sp-4);
+  border-bottom: 1px solid var(--ofs-border);
+}
+.ofs-table td { padding: var(--ofs-sp-3) var(--ofs-sp-4); border-bottom: 1px solid var(--ofs-border); }
+.ofs-table tbody tr:hover { background: rgba(10, 11, 14, 0.025); }
+
+/* ---- Forms --------------------------------------------------------------- */
+.ofs-field { display: flex; flex-direction: column; gap: var(--ofs-sp-2); }
+.ofs-label { font-size: var(--ofs-fs-sm); font-weight: var(--ofs-fw-medium); color: var(--ofs-text); }
+.ofs-input, .ofs-select, .ofs-textarea {
+  font-family: var(--ofs-font-sans);
+  font-size: var(--ofs-fs-base);
+  color: var(--ofs-text);
+  background: var(--ofs-card);
+  border: 1px solid var(--ofs-border-strong);
+  border-radius: var(--ofs-radius-md);
+  padding: 10px 12px;
+  transition: border-color var(--ofs-motion-fast) var(--ofs-ease), box-shadow var(--ofs-motion-fast) var(--ofs-ease);
+}
+.ofs-input:focus, .ofs-select:focus, .ofs-textarea:focus {
+  outline: none;
+  border-color: var(--ofs-accent);
+  box-shadow: 0 0 0 3px rgba(255, 61, 46, 0.15);
+}
+
+/* ---- App shell / navigation --------------------------------------------- */
+.ofs-shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+.ofs-nav {
+  background: var(--ofs-obsidian);
+  color: var(--ofs-paper);
+  padding: var(--ofs-sp-5) var(--ofs-sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ofs-sp-2);
+}
+.ofs-nav__brand { display: flex; align-items: center; gap: var(--ofs-sp-3); padding: var(--ofs-sp-2) var(--ofs-sp-3) var(--ofs-sp-6); }
+.ofs-nav__brand svg, .ofs-nav__brand img { width: 28px; height: 28px; }
+.ofs-nav__wordmark { font-weight: var(--ofs-fw-semibold); letter-spacing: 0.02em; }
+.ofs-nav__link {
+  display: flex; align-items: center; gap: var(--ofs-sp-3);
+  padding: 9px 12px; border-radius: var(--ofs-radius-md);
+  color: #AEB4BF; text-decoration: none; font-size: var(--ofs-fs-sm);
+  transition: background var(--ofs-motion-fast) var(--ofs-ease), color var(--ofs-motion-fast) var(--ofs-ease);
+}
+.ofs-nav__link:hover { background: rgba(255, 255, 255, 0.05); color: var(--ofs-paper); }
+.ofs-nav__link.is-active { background: rgba(255, 61, 46, 0.14); color: #fff; }
+.ofs-main { padding: var(--ofs-sp-8); background: var(--ofs-bg); }
+
+/* ---- Layout helpers ------------------------------------------------------ */
+.ofs-stack { display: flex; flex-direction: column; gap: var(--ofs-sp-4); }
+.ofs-row { display: flex; align-items: center; gap: var(--ofs-sp-3); }
+.ofs-grid { display: grid; gap: var(--ofs-sp-4); }
+.ofs-grid--3 { grid-template-columns: repeat(3, 1fr); }
+
+/* ---- Responsive ---------------------------------------------------------- */
+@media (max-width: 900px) {
+  .ofs-shell { grid-template-columns: 1fr; }
+  .ofs-nav { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .ofs-grid--3 { grid-template-columns: 1fr; }
+  .ofs-main { padding: var(--ofs-sp-5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ofs-btn, .ofs-input, .ofs-nav__link { transition: none; }
+}

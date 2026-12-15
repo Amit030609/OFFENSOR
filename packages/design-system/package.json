@@ -1,0 +1,30 @@
+{
+  "name": "@offensor/design-system",
+  "version": "0.1.0",
+  "description": "Offensor brand design system: real brand tokens, typography, and reusable UI primitives.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles/offensor.css": "./styles/offensor.css",
+    "./styles/tokens.css": "./styles/tokens.css",
+    "./styles/fonts.css": "./styles/fonts.css",
+    "./styles/primitives.css": "./styles/primitives.css",
+    "./assets/*": "./assets/*"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "styles", "assets"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "vitest": "^3.0.5"
+  }
+}

@@ -1,0 +1,94 @@
+/* Offensor design tokens as CSS custom properties.
+   Palette values are verbatim from offensor.com and MUST match src/tokens.ts
+   (enforced by tokens.test.ts). Prefer the semantic --ofs-* tokens in product
+   code over the raw brand palette. */
+
+:root {
+  /* raw brand palette */
+  --ofs-obsidian: #0A0B0E;
+  --ofs-ink: #0A0B0E;
+  --ofs-graphite: #17191E;
+  --ofs-paper: #F4F4F1;
+  --ofs-iron: #FF3D2E;
+  --ofs-soft: #4A4E57;
+  --ofs-line: #DCDCD6;
+  --ofs-card: #FFFFFD;
+
+  /* semantic roles (light theme — product default) */
+  --ofs-bg: var(--ofs-paper);
+  --ofs-surface: var(--ofs-card);
+  --ofs-surface-inverse: var(--ofs-obsidian);
+  --ofs-text: var(--ofs-ink);
+  --ofs-text-muted: var(--ofs-soft);
+  --ofs-text-on-inverse: var(--ofs-paper);
+  --ofs-border: var(--ofs-line);
+  --ofs-border-strong: var(--ofs-soft);
+  --ofs-accent: var(--ofs-iron);
+  --ofs-accent-text: var(--ofs-card);
+  --ofs-focus: var(--ofs-iron);
+
+  /* severity / status */
+  --ofs-critical: #FF3D2E;
+  --ofs-high: #E8552F;
+  --ofs-medium: #C8892B;
+  --ofs-low: #4A7A52;
+  --ofs-info: #4A4E57;
+  --ofs-success: #2E7D52;
+
+  /* typography */
+  --ofs-font-sans: Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --ofs-font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ofs-fw-regular: 400;
+  --ofs-fw-medium: 500;
+  --ofs-fw-semibold: 600;
+  --ofs-fs-xs: 0.75rem;
+  --ofs-fs-sm: 0.8125rem;
+  --ofs-fs-base: 0.9375rem;
+  --ofs-fs-md: 1rem;
+  --ofs-fs-lg: 1.25rem;
+  --ofs-fs-xl: 1.625rem;
+  --ofs-fs-display: 2.5rem;
+  --ofs-lh-tight: 1.2;
+  --ofs-lh-normal: 1.55;
+
+  /* spacing (4px base) */
+  --ofs-sp-1: 4px;
+  --ofs-sp-2: 8px;
+  --ofs-sp-3: 12px;
+  --ofs-sp-4: 16px;
+  --ofs-sp-5: 20px;
+  --ofs-sp-6: 24px;
+  --ofs-sp-8: 32px;
+  --ofs-sp-10: 40px;
+  --ofs-sp-12: 48px;
+  --ofs-sp-16: 64px;
+
+  /* radii */
+  --ofs-radius-sm: 8px;
+  --ofs-radius-md: 12px;
+  --ofs-radius-lg: 16px;
+  --ofs-radius-xl: 20px;
+  --ofs-radius-pill: 999px;
+
+  /* elevation */
+  --ofs-shadow-sm: 0 1px 2px rgba(10, 11, 14, 0.06);
+  --ofs-shadow-md: 0 4px 16px rgba(10, 11, 14, 0.08);
+  --ofs-shadow-lg: 0 12px 40px rgba(10, 11, 14, 0.12);
+
+  /* motion */
+  --ofs-motion-fast: 120ms;
+  --ofs-motion-base: 200ms;
+  --ofs-motion-slow: 320ms;
+  --ofs-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Dark surfaces (e.g. the app shell / nav) use obsidian with paper text. */
+.ofs-dark,
+[data-ofs-theme="dark"] {
+  --ofs-bg: var(--ofs-obsidian);
+  --ofs-surface: var(--ofs-graphite);
+  --ofs-text: var(--ofs-paper);
+  --ofs-text-muted: #9AA0AB;
+  --ofs-border: #262A31;
+  --ofs-border-strong: #3A3F49;
+}

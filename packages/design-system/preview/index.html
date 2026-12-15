@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" class="ofs-root">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offensor Design System</title>
+    <link rel="icon" href="../assets/offensor-mark.svg" />
+    <link rel="stylesheet" href="../styles/offensor.css" />
+  </head>
+  <body class="ofs-root" style="margin: 0">
+    <div class="ofs-shell">
+      <!-- Navigation (obsidian shell, real brand mark) -->
+      <nav class="ofs-nav" aria-label="Primary">
+        <div class="ofs-nav__brand">
+          <img src="../assets/offensor-mark.svg" alt="Offensor" />
+          <span class="ofs-nav__wordmark">Offensor</span>
+        </div>
+        <a class="ofs-nav__link is-active" href="#">Engine</a>
+        <a class="ofs-nav__link" href="#">Arena</a>
+        <a class="ofs-nav__link" href="#">Forecast</a>
+        <a class="ofs-nav__link" href="#">Proof</a>
+        <a class="ofs-nav__link" href="#">Compliance Hub</a>
+        <a class="ofs-nav__link" href="#">Trust Centre</a>
+      </nav>
+
+      <main class="ofs-main">
+        <div class="ofs-stack" style="max-width: 980px">
+          <div>
+            <div class="ofs-eyebrow">Design System</div>
+            <h1 class="ofs-display">Signed proof, scored defence.</h1>
+            <p class="ofs-muted" style="max-width: 52ch">
+              One visual language across every Offensor product — built on the real brand
+              palette, Geist typography, and reusable primitives.
+            </p>
+          </div>
+
+          <div class="ofs-row">
+            <button class="ofs-btn ofs-btn--primary">Run assessment</button>
+            <button class="ofs-btn ofs-btn--inverse">View evidence</button>
+            <button class="ofs-btn ofs-btn--ghost">Export</button>
+            <button class="ofs-btn ofs-btn--ghost ofs-btn--sm">Filter</button>
+          </div>
+
+          <!-- Stat cards -->
+          <div class="ofs-grid ofs-grid--3">
+            <div class="ofs-card">
+              <div class="ofs-eyebrow">Offensor Score</div>
+              <div class="ofs-display" style="font-size: 2rem">742</div>
+              <span class="ofs-pill ofs-pill--success">Improving</span>
+            </div>
+            <div class="ofs-card">
+              <div class="ofs-eyebrow">Open · proven</div>
+              <div class="ofs-display" style="font-size: 2rem">3</div>
+              <span class="ofs-pill ofs-pill--critical">Action required</span>
+            </div>
+            <div class="ofs-card">
+              <div class="ofs-eyebrow">Evidence coverage</div>
+              <div class="ofs-display" style="font-size: 2rem">96%</div>
+              <span class="ofs-pill ofs-pill--info">Signed</span>
+            </div>
+          </div>
+
+          <!-- Findings table -->
+          <div class="ofs-card" style="padding: 0; overflow: hidden">
+            <table class="ofs-table">
+              <thead>
+                <tr><th>Finding</th><th>Asset</th><th>Severity</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Unauthenticated access to /admin</td>
+                  <td class="ofs-mono">acme-web-prod</td>
+                  <td><span class="ofs-pill ofs-pill--critical">Critical</span></td>
+                  <td><span class="ofs-pill">Open</span></td>
+                </tr>
+                <tr>
+                  <td>Over-privileged CI service role</td>
+                  <td class="ofs-mono">arn:aws:iam::…:role/ci</td>
+                  <td><span class="ofs-pill ofs-pill--high">High</span></td>
+                  <td><span class="ofs-pill">Open</span></td>
+                </tr>
+                <tr>
+                  <td>Prompt-injection in support agent</td>
+                  <td class="ofs-mono">ai-agent:support</td>
+                  <td><span class="ofs-pill ofs-pill--medium">Medium</span></td>
+                  <td><span class="ofs-pill ofs-pill--success">Fixed</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Form -->
+          <div class="ofs-card">
+            <h2 class="ofs-card__title">Register asset</h2>
+            <div class="ofs-grid ofs-grid--3">
+              <label class="ofs-field">
+                <span class="ofs-label">Name</span>
+                <input class="ofs-input" placeholder="Marketing site" />
+              </label>
+              <label class="ofs-field">
+                <span class="ofs-label">Identifier</span>
+                <input class="ofs-input" placeholder="https://acme.example" />
+              </label>
+              <label class="ofs-field">
+                <span class="ofs-label">Classification</span>
+                <select class="ofs-select">
+                  <option>internal</option>
+                  <option>confidential</option>
+                  <option>restricted</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

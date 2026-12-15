@@ -1,0 +1,5 @@
+/* The complete Offensor design system in one import:
+   @import "@offensor/design-system/styles/offensor.css"; */
+@import "./fonts.css";
+@import "./tokens.css";
+@import "./primitives.css";
