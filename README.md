@@ -1,0 +1,72 @@
+# Offensor Platform
+
+> We play the attacker. You win.
+
+The Offensor product ecosystem: an autonomous (human-approved) adversary that
+tests continuously, an arena that scores your defence, and signed evidence any
+machine can verify.
+
+This is a greenfield monorepo built milestone by milestone. Nothing here is
+claimed "done" until it is implemented **and** tested. Live deployments and
+credentialed external integrations are tracked as **blocked** in
+[`docs/BACKLOG.md`](docs/BACKLOG.md) until they can be genuinely stood up.
+
+## Products
+
+| Product | Role in the ecosystem |
+|---|---|
+| **Engine** | Orchestrates authorised assessment & validation: Discover → Assess → Validate → Prove → Remediate → Retest, across six domains. |
+| **Arena** | Red-vs-blue adversarial validation, scored every round. |
+| **Forecast** | Models attacker capability (Assisted → Frontier) and exposure. |
+| **Proof** | The evidence backbone: signed, machine-readable `offensor.evidence/v1` records + the Offensor Score. |
+| **Elite** | Expert-led engagement management (red team, TLPT, purple team, exercises). |
+| **Sovereign** | In-country / private-cloud / air-gapped deployment management. |
+| **Labs** | Research, attacker models, and governance of the Evidence Schema. |
+| **Trust Centre** | Customer authorisations, approvals, residency, licence status. |
+| **Compliance Hub** | Evidence-to-control mapping across regulatory frameworks. |
+| **Partners** | Multi-tenant, white-label channel for MSSPs, telcos, insurers. |
+
+## Architecture at a glance
+
+- **Proof** is the common *evidence* backbone — every product emits Evidence
+  Schema records into it.
+- **Engine** is the common *orchestration/execution* backbone.
+- All products share one identity, permission, tenant, asset, event, audit and
+  integration model (`packages/*`).
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Safety model (non-negotiable)
+
+Offensor operates offensive capability **only** within explicit, signed
+authorisation. The platform implements scope enforcement, human approval gates,
+rate limits, emergency stop, and full audit trails. This codebase ships **safe
+reference assessment modules only** (read-only discovery, posture/config
+analysis, crypto inventory, controlled AI-agent evaluation in authorised
+environments). It does **not** implement autonomous exploitation, persistence,
+propagation, or any action against systems outside a signed scope. Live
+exploitation remains behind authorised-operator controls and validated external
+integrations. See [`docs/SECURITY.md`](docs/SECURITY.md).
+
+## Repository layout
+
+```
+packages/
+  evidence-schema/   offensor.evidence/v1: types, validation, Ed25519 + Merkle (dependency-free crypto)
+  design-system/     Offensor brand tokens, fonts, logo, primitives
+docs/
+  ARCHITECTURE.md    system design & shared models
+  DECISIONS.md       architecture decision records (ADRs)
+  BACKLOG.md         live backlog + completion register (source of truth for status)
+  SECURITY.md        safety, authorisation & threat model
+```
+
+## Development
+
+```bash
+pnpm install
+pnpm -r test        # run every package's tests
+pnpm -r typecheck
+```
+
+Requires Node >= 22 and pnpm 10.

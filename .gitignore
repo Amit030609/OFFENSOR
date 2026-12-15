@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.pnpm-store/
+# Never commit real signing keys
+*.key
+*.pem
+secrets/
+keys/*.private.*

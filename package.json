@@ -1,0 +1,21 @@
+{
+  "name": "offensor-platform",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Offensor — autonomous adversary, scored defence, and signed proof. Enterprise cybersecurity platform.",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

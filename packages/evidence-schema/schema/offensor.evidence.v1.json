@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://offensor.com/offensor-evidence-schema.json",
+  "title": "Offensor Evidence Schema",
+  "description": "Open, signed, machine-readable record of a proven security finding. Free to read and implement.",
+  "type": "object",
+  "required": ["schema", "id", "asset", "finding", "severity", "status", "proven", "evidence", "signature"],
+  "properties": {
+    "schema": { "type": "string", "pattern": "^offensor\\.evidence/v[0-9]+$", "description": "Format and version." },
+    "id": { "type": "string", "description": "Stable identifier for the finding." },
+    "asset": { "type": "string", "description": "System or agent that was tested." },
+    "finding": { "type": "string", "description": "One-line description of what was proven." },
+    "technique": {
+      "type": "object",
+      "properties": {
+        "framework": { "type": "string", "enum": ["MITRE ATT&CK", "MITRE ATLAS"] },
+        "id": { "type": "string" }
+      }
+    },
+    "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] },
+    "status": { "type": "string", "enum": ["open", "fixed", "accepted"] },
+    "proven": { "type": "boolean", "description": "True only for exploitable, validated findings." },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["n", "action"],
+        "properties": {
+          "n": { "type": "integer", "minimum": 1 },
+          "action": { "type": "string" }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "description": "Artefacts referenced by hash. Never store raw secrets or customer data.",
+      "items": {
+        "type": "object",
+        "required": ["kind", "sha256"],
+        "properties": {
+          "kind": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f.]+$" }
+        }
+      }
+    },
+    "merkle_root": { "type": "string", "description": "Root hash binding all evidence together." },
+    "controls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["framework", "ref"],
+        "properties": {
+          "framework": { "type": "string" },
+          "ref": { "type": "string" }
+        }
+      }
+    },
+    "retest": {
+      "type": "object",
+      "properties": {
+        "passed": { "type": "boolean" },
+        "rounds": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "issued": { "type": "string", "description": "Opaque run reference. Carries no calendar date." },
+    "signature": {
+      "type": "object",
+      "required": ["alg", "key_id", "sig"],
+      "properties": {
+        "alg": { "type": "string", "enum": ["ed25519"] },
+        "key_id": { "type": "string" },
+        "sig": { "type": "string" }
+      }
+    }
+  }
+}
