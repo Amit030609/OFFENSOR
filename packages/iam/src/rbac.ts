@@ -1,0 +1,85 @@
+/**
+ * Role-Based Access Control.
+ *
+ * Roles are assigned per organisation via org_memberships.role. Each role maps
+ * to a set of `resource:action` permissions; `*` is a wildcard for either part.
+ * RBAC is the coarse gate — ABAC (see abac.ts) applies finer attribute-based
+ * constraints on top. A grant requires BOTH to allow.
+ */
+
+export const ROLES = ["owner", "admin", "operator", "analyst", "viewer"] as const;
+export type Role = (typeof ROLES)[number];
+
+export function isRole(value: string): value is Role {
+  return (ROLES as readonly string[]).includes(value);
+}
+
+export type Action = "read" | "create" | "update" | "delete" | "manage" | "run";
+/** `${resource}:${action}` | wildcards. */
+export type Permission = string;
+
+const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  owner: ["*:*"],
+  admin: [
+    "org:read",
+    "org:update",
+    "workspace:*",
+    "member:*",
+    "asset:*",
+    "assessment:*",
+    "evidence:*",
+    "finding:*",
+    "audit:read",
+  ],
+  operator: [
+    "org:read",
+    "workspace:read",
+    "asset:*",
+    "assessment:read",
+    "assessment:create",
+    "assessment:update",
+    "assessment:run",
+    "evidence:read",
+    "evidence:create",
+    "finding:read",
+    "finding:create",
+    "finding:update",
+  ],
+  analyst: [
+    "org:read",
+    "workspace:read",
+    "asset:read",
+    "assessment:read",
+    "evidence:read",
+    "evidence:create",
+    "finding:read",
+    "finding:create",
+  ],
+  viewer: [
+    "org:read",
+    "workspace:read",
+    "asset:read",
+    "assessment:read",
+    "evidence:read",
+    "finding:read",
+  ],
+};
+
+export function permissionsFor(role: Role): readonly Permission[] {
+  return ROLE_PERMISSIONS[role];
+}
+
+function matches(granted: Permission, required: Permission): boolean {
+  if (granted === "*:*") return true;
+  const [gRes, gAct] = granted.split(":");
+  const [rRes, rAct] = required.split(":");
+  const resOk = gRes === "*" || gRes === rRes;
+  const actOk = gAct === "*" || gAct === rAct;
+  return resOk && actOk;
+}
+
+/** Does any of the given roles grant `required` (e.g. "asset:update")? */
+export function can(roles: Role | readonly Role[], required: Permission): boolean {
+  const list = Array.isArray(roles) ? roles : [roles as Role];
+  return list.some((role) => permissionsFor(role).some((g) => matches(g, required)));
+}

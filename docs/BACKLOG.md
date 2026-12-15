@@ -7,21 +7,28 @@ cannot be genuinely stood up here is marked 🚧 Blocked, never Done.
 
 Status legend: ✅ Done · 🟡 In progress · ⬜ Not started · 🚧 Blocked (needs infra/creds)
 
-_Last updated: 2026-12-15_
+_Last updated: 2026-12-15 · whole monorepo gate: typecheck + build + **111 tests** green_
 
 ## M0 — Shared foundations
 | Item | Status | Notes |
 |---|---|---|
-| Monorepo + toolchain (pnpm, TS, vitest) | ✅ | Workspace, strict base tsconfig, build/typecheck/test all green (54 tests) |
+| Monorepo + toolchain (pnpm, TS, vitest) | ✅ | Workspace, strict base tsconfig; gate green |
+| `@offensor/platform-core` | ✅ | ULID/typed ids, Result, error taxonomy, tenant context, clock (8 tests) |
+| Multi-tenant data core + migrations | ✅ | `@offensor/data`: Postgres RLS (ENABLE+FORCE), app/owner roles, migration runner, withTenant/withAdmin (8 isolation tests vs real DB) |
+| Secure DB design + tenant isolation | ✅ | Default-deny, WITH CHECK anti-forgery, FORCE RLS binds owner, exact-match boundary — all tested |
+| IAM: RBAC | ✅ | `@offensor/iam` roles→permissions, wildcard matching (7 tests) |
+| IAM: ABAC | ✅ | Deny-overrides policy engine, tenant + clearance baselines (8 tests) |
+| IAM: authN (passwords, sessions) | ✅ | scrypt creds, Ed25519 signed sessions w/ revocation, anti-enumeration login (DB-tested) |
+| IAM: authorize() = RBAC ∧ ABAC | ✅ | Single decision point (7 tests) |
+| IAM: SSO (OIDC/SAML with real IdP) | 🚧 | Needs IdP tenant + client credentials |
+| Org / user / membership model | ✅ | organizations, workspaces, users, org_memberships; membership isolation DB-tested |
+| Shared asset model | ⬜ | Next (assets package) |
+| Audit log (append-only) | ⬜ | Next (audit package) |
+| Event bus | ⬜ | Next (audit package) |
+| Notification + workflow engine | ⬜ | |
+| API gateway | ⬜ | Next (api service) |
 | Design system — brand tokens | 🟡 | Real Offensor palette/typography extracted from offensor.com |
 | Design system — primitives (buttons, tables, status) | ⬜ | |
-| Multi-tenant data core + migrations | ⬜ | Postgres 16 available locally |
-| IAM: SSO, RBAC, ABAC | ⬜ | |
-| Org / user / asset model | ⬜ | |
-| Audit log (append-only) | ⬜ | |
-| Event bus | ⬜ | |
-| Notification + workflow engine | ⬜ | |
-| API gateway | ⬜ | |
 
 ## M1 — Offensor Proof + Evidence Schema
 | Item | Status | Notes |
