@@ -1,0 +1,25 @@
+{
+  "name": "@offensor/trust",
+  "version": "0.1.0",
+  "description": "Offensor Trust Centre: trust profile, testing authorisations surface, immutable risk acceptances and assurance documents.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "private": true,
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@offensor/platform-core": "workspace:*",
+    "@offensor/data": "workspace:*",
+    "@offensor/audit": "workspace:*",
+    "@offensor/proof": "workspace:*",
+    "@offensor/engine": "workspace:*"
+  },
+  "devDependencies": { "@types/node": "^22.10.7", "vitest": "^3.0.5" }
+}

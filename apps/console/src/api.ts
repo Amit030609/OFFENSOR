@@ -102,6 +102,65 @@ export interface Forecast {
   assumptions: string[]; generatedAt: string; disclaimer: string;
 }
 
+// ---- Compliance -----------------------------------------------------------
+export type ControlState = "satisfied" | "attention" | "gap";
+export interface ControlStatus {
+  ref: string; title: string; state: ControlState; findingCount: number;
+  hasOpenProven: boolean; bySeverity: Record<Severity, number>; ownerUserId?: string;
+}
+export interface FrameworkStatus {
+  frameworkId: string; name: string; authority: string; version: string;
+  adopted: boolean; adoptionStatus?: "active" | "archived";
+  totalControls: number; satisfied: number; attention: number; gaps: number;
+  coverageRatio: number; controls: ControlStatus[];
+}
+export interface ComplianceStatus {
+  frameworks: FrameworkStatus[];
+  totals: { adoptedFrameworks: number; totalControls: number; satisfied: number; attention: number; gaps: number };
+  generatedAt: string;
+}
+export interface FrameworkAdoption {
+  id: string; frameworkId: string; status: "active" | "archived"; adoptedBy?: string; createdAt: string; updatedAt: string;
+}
+export interface ControlAssignment {
+  id: string; frameworkId: string; controlRef: string; ownerUserId?: string; note?: string; createdAt: string; updatedAt: string;
+}
+export interface ComplianceAssessment {
+  id: string; frameworkId: string; totalControls: number; coveredControls: number;
+  gapControls: number; attentionControls: number; coverageRatio: number;
+  controls: ControlStatus[]; summary: { name: string; authority: string; version: string };
+  createdBy?: string; createdAt: string;
+}
+
+// ---- Trust ----------------------------------------------------------------
+export interface TrustProfile {
+  orgId: string; legalName?: string; statement?: string; contactEmail?: string;
+  published: boolean; updatedBy?: string; updatedAt: string;
+}
+export interface AuthorizationView {
+  id: string; name: string; status: "draft" | "active" | "revoked" | "expired";
+  domains: string[]; targets: number; allowAiTesting: boolean;
+  windowStart?: string; windowEnd?: string; authorizedBy?: string; approvedAt?: string; createdAt: string;
+}
+export interface AuthorizationsSummary {
+  authorizations: AuthorizationView[];
+  totals: { active: number; draft: number; revoked: number; expired: number };
+}
+export interface RiskAcceptance {
+  id: string; findingId: string; evidenceId?: string; title: string; reason: string;
+  status: "active" | "withdrawn" | "expired"; acceptedBy?: string; expiresAt?: string; createdAt: string; updatedAt: string;
+}
+export interface AssuranceDocument {
+  id: string; title: string; kind: string;
+  content: {
+    score: number; modelVersion: string;
+    evidence: { total: number; openProven: number; verifiedFixed: number; coverage: number };
+    frameworks: { id: string; name: string; totalControls: number; coveredControls: number }[];
+    authorizations: { active: number; total: number }; disclaimer: string;
+  };
+  createdBy?: string; createdAt: string;
+}
+
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
     super(message);
@@ -174,4 +233,24 @@ export const api = {
   // forecast
   listForecasts: () => request<{ forecasts: Forecast[]; latest: Forecast | null }>("GET", "/forecast"),
   generateForecast: (horizonDays?: number) => request<{ forecast: Forecast }>("POST", "/forecast", { body: horizonDays ? { horizonDays } : {} }),
+
+  // compliance
+  complianceStatus: (includeAll = false) => request<{ status: ComplianceStatus }>("GET", `/compliance/status${includeAll ? "?includeAll=true" : ""}`),
+  listAdoptions: () => request<{ adoptions: FrameworkAdoption[] }>("GET", "/compliance/adoptions"),
+  adoptFramework: (frameworkId: string) => request<{ adoption: FrameworkAdoption }>("POST", "/compliance/adoptions", { body: { frameworkId } }),
+  archiveAdoption: (id: string) => request<{ adoption: FrameworkAdoption }>("DELETE", `/compliance/adoptions/${id}`),
+  listAssignments: (frameworkId?: string) => request<{ assignments: ControlAssignment[] }>("GET", `/compliance/assignments${frameworkId ? `?frameworkId=${encodeURIComponent(frameworkId)}` : ""}`),
+  assignControlOwner: (body: { frameworkId: string; controlRef: string; ownerUserId?: string; note?: string }) => request<{ assignment: ControlAssignment }>("POST", "/compliance/assignments", { body }),
+  listAssessments: (frameworkId?: string) => request<{ assessments: ComplianceAssessment[] }>("GET", `/compliance/assessments${frameworkId ? `?frameworkId=${encodeURIComponent(frameworkId)}` : ""}`),
+  captureAssessment: (frameworkId: string) => request<{ assessment: ComplianceAssessment }>("POST", "/compliance/assessments", { body: { frameworkId } }),
+
+  // trust
+  trustProfile: () => request<{ profile: TrustProfile | null }>("GET", "/trust/profile"),
+  updateTrustProfile: (body: { legalName?: string; statement?: string; contactEmail?: string; published?: boolean }) => request<{ profile: TrustProfile }>("PUT", "/trust/profile", { body }),
+  trustAuthorizations: () => request<AuthorizationsSummary>("GET", "/trust/authorizations"),
+  listRiskAcceptances: () => request<{ acceptances: RiskAcceptance[] }>("GET", "/trust/risk-acceptances"),
+  acceptRisk: (body: { findingId: string; title: string; reason: string; evidenceId?: string; expiresAt?: string }) => request<{ acceptance: RiskAcceptance }>("POST", "/trust/risk-acceptances", { body }),
+  withdrawRisk: (id: string) => request<{ acceptance: RiskAcceptance }>("DELETE", `/trust/risk-acceptances/${id}`),
+  listAssuranceDocs: () => request<{ documents: AssuranceDocument[] }>("GET", "/trust/assurance"),
+  generateAssuranceDoc: (title?: string) => request<{ document: AssuranceDocument }>("POST", "/trust/assurance", { body: title ? { title } : {} }),
 };

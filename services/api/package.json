@@ -30,7 +30,9 @@
     "@offensor/proof": "workspace:*",
     "@offensor/engine": "workspace:*",
     "@offensor/arena": "workspace:*",
-    "@offensor/forecast": "workspace:*"
+    "@offensor/forecast": "workspace:*",
+    "@offensor/compliance": "workspace:*",
+    "@offensor/trust": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",

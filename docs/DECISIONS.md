@@ -207,3 +207,39 @@ ADR forbids; those changes are covered by the PR-#6 and post-merge `main` CI
 runs instead.
 Consequences: Repository-level CI validates every future change; the stack
 integrates deterministically; no shared history is rewritten.
+
+## ADR-0015 — Compliance Hub & Trust Centre (M6)
+**2026-12-16 · Accepted**
+Context: M6 adds two governance products on top of the Proof evidence spine and
+the Engine authorisation surface, without duplicating either.
+Decision:
+(1) **Compliance Hub (`@offensor/compliance`)** overlays the tenant's framework
+*adoptions* and *control ownership* onto the evidence→control coverage that
+Proof already computes (`controlMapping`). A control is `satisfied` when it has
+supporting signed evidence and no open-and-proven finding, `attention` when it
+has evidence but an open proven finding, and `gap` when it has no evidence at
+all. "Satisfied" means "evidenced in Offensor", explicitly **not** "certified"
+— the framework catalogue remains a representative, non-exhaustive seed.
+*Compliance assessments* are immutable, point-in-time snapshots for audit prep.
+(2) **Trust Centre (`@offensor/trust`)** holds a per-org trust profile, reads
+testing *authorizations* from the Engine scopes (single source of truth, never
+duplicated), records immutable *risk-acceptance* decisions tied to findings
+(withdrawal is an audited status transition, never a delete), and generates
+immutable *assurance documents* that snapshot the Offensor Score, evidence
+totals, framework coverage and active authorisations. Every assurance document
+carries a disclaimer that it is not a certification, audit opinion or statement
+of regulatory compliance.
+(3) **Storage** — migration `0009_compliance_trust.sql` adds six tenant tables,
+all `ENABLE`+`FORCE` RLS with per-tenant isolation policies; assessment and
+assurance tables carry the append-only `deny_mutation` trigger; risk
+acceptances `REVOKE DELETE` from the app role.
+(4) **API/RBAC** — `/compliance/*` and `/trust/*` routes enforce the standard
+`authorize(subject, action, resource)` gate; `compliance:*` and `trust:*`
+permissions are granted per role (owner/admin full; operator read+write;
+analyst read+limited-write; viewer read).
+(5) **Console** — Compliance Hub and Trust Centre screens are now available
+(no longer "coming soon"); every control, decision and document shown is
+data-backed from the API.
+Consequences: Governance is evidence-backed and honest by construction; neither
+product forks scope management or evidence. 271 tests green (typecheck + build +
+full suite + desktop/mobile visual review).
