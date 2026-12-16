@@ -122,3 +122,19 @@ into Proof as a signed `offensor.evidence/v1` record (`source: "engine"`).
 Consequences: The platform shows a complete, tested orchestration + evidence
 pipeline that is honest about its boundaries; no autonomous exploitation,
 persistence or propagation exists in this codebase.
+
+## ADR-0011 — Arena benchmarks are anonymised, aggregate, and cohort-gated
+**2026-12-16 · Accepted**
+Context: Arena must let a tenant compare its posture against peers, but tenant
+evidence is isolated by FORCE RLS and must never leak, and Offensor must not
+invent "industry" figures.
+Decision: Snapshots are immutable (append-only) projections of current evidence.
+For benchmarking, each snapshot also writes the tenant's **latest score only**
+to a control-plane table (`benchmark_scores`, ENABLE but NOT forced RLS). The
+cross-tenant aggregate runs on the owner role over that table and returns
+aggregate figures only — cohort size, the tenant's percentile, cohort
+min/median/max — never a tenant identity or per-tenant figure. Below a minimum
+cohort (5 peers) the result is `insufficient_peers` with no percentile, and the
+figure is labelled the Offensor platform cohort, not an external standard.
+Consequences: Honest, privacy-preserving benchmarking that respects the tenant
+isolation boundary; no manufactured peer or regulatory claims.

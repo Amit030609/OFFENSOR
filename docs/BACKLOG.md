@@ -7,7 +7,7 @@ cannot be genuinely stood up here is marked 🚧 Blocked, never Done.
 
 Status legend: ✅ Done · 🟡 In progress · ⬜ Not started · 🚧 Blocked (needs infra/creds)
 
-_Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **207 tests** green (+ full Playwright customer-journey E2E)_
+_Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **221 tests** green (+ full Playwright customer-journey E2E)_
 
 ## M0 — Shared foundations
 | Item | Status | Notes |
@@ -87,10 +87,20 @@ _Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **207 test
 | `/engine/*` API routes | ✅ | scopes + runs (list/create/get/approve/revoke/execute/stop); RBAC `assessment:*` + ABAC + audit |
 | Engine tests | ✅ | 23 package tests + Engine API E2E (scope/run lifecycle, controlled execution with verifiable findings, stop, RBAC, tenancy) |
 
-## M3–M6 — Products & ecosystem
+## M3 — Offensor Arena (shipped)
 | Item | Status | Notes |
 |---|---|---|
-| Arena scoring engine | ⬜ | |
+| Campaigns (group runs) | ✅ | `@offensor/arena` create/add-run/close/list; tenant RLS (migration 0006) |
+| Immutable posture snapshots | ✅ | Offensor Score + finding profile from current evidence; append-only history (deny_mutation trigger) |
+| Trend analysis | ✅ | improving/declining/flat from last two snapshots; insufficient_data honest fallback |
+| Grade bands (A–F) | ✅ | fixed, documented, reproducible from score |
+| Honest peer benchmarking | ✅ | anonymised aggregate over control-plane `benchmark_scores` (migration 0007, ENABLE-not-forced); cohort-gated (≥5), percentile + min/median/max, no identities |
+| `/arena/*` API routes | ✅ | campaigns + snapshots + trend + benchmark; RBAC `arena:*` + ABAC + audit |
+| Arena tests | ✅ | 10 package tests + Arena API E2E (campaign→snapshot→trend, benchmark honesty, RBAC, tenancy) |
+
+## M4–M6 — Products & ecosystem
+| Item | Status | Notes |
+|---|---|---|
 | Forecast tier model | ⬜ | |
 | Elite engagement management | ⬜ | |
 | Sovereign deployment management | ⬜ | |

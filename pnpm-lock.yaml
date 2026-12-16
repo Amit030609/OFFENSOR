@@ -43,6 +43,31 @@ importers:
         specifier: ^5.4.11
         version: 5.4.21(@types/node@22.20.8)
 
+  packages/arena:
+    dependencies:
+      '@offensor/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@offensor/data':
+        specifier: workspace:*
+        version: link:../data
+      '@offensor/evidence-schema':
+        specifier: workspace:*
+        version: link:../evidence-schema
+      '@offensor/platform-core':
+        specifier: workspace:*
+        version: link:../platform-core
+      '@offensor/proof':
+        specifier: workspace:*
+        version: link:../proof
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.7
+        version: 22.20.8
+      vitest:
+        specifier: ^3.0.5
+        version: 3.2.7(@types/node@22.20.8)
+
   packages/assets:
     dependencies:
       '@offensor/data':
@@ -193,6 +218,9 @@ importers:
 
   services/api:
     dependencies:
+      '@offensor/arena':
+        specifier: workspace:*
+        version: link:../../packages/arena
       '@offensor/assets':
         specifier: workspace:*
         version: link:../../packages/assets

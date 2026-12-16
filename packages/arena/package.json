@@ -1,0 +1,25 @@
+{
+  "name": "@offensor/arena",
+  "version": "0.1.0",
+  "description": "Offensor Arena: continuous validation, posture snapshots, campaigns and honest peer benchmarking over signed evidence.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "private": true,
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@offensor/platform-core": "workspace:*",
+    "@offensor/data": "workspace:*",
+    "@offensor/audit": "workspace:*",
+    "@offensor/evidence-schema": "workspace:*",
+    "@offensor/proof": "workspace:*"
+  },
+  "devDependencies": { "@types/node": "^22.10.7", "vitest": "^3.0.5" }
+}

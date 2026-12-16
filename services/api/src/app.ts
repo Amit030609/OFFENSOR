@@ -83,6 +83,19 @@ import {
   DOMAIN_LABELS,
   type ScopeTarget,
 } from "@offensor/engine";
+import {
+  createCampaign,
+  addRun,
+  closeCampaign,
+  getCampaign,
+  listCampaigns,
+  listCampaignRuns,
+  captureSnapshot,
+  listSnapshots,
+  latestSnapshot,
+  postureTrend,
+  computeBenchmark,
+} from "@offensor/arena";
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
@@ -193,6 +206,10 @@ function evidenceResource(orgId: OrgId, classification?: Classification) {
 
 function assessmentResource(orgId: OrgId) {
   return { type: "assessment" as const, attributes: { orgId } };
+}
+
+function arenaResource(orgId: OrgId) {
+  return { type: "arena" as const, attributes: { orgId } };
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -804,6 +821,114 @@ export function buildRouter(services: AppServices): Router {
       authorize(ctx.auth.subject, "update", assessmentResource(ctx.auth.orgId));
       const run = await requestStop({ ...ctx.auth.tenant, principal: ctx.auth.principal }, ctx.params.id!);
       return json(200, { run });
+    }),
+  });
+
+  // --- Arena: campaigns ---------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/arena/campaigns",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", arenaResource(ctx.auth.orgId));
+      const campaigns = await listCampaigns(ctx.auth.tenant);
+      return json(200, { campaigns });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/arena/campaigns",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", arenaResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const campaign = await createCampaign({ ...ctx.auth.tenant, principal: ctx.auth.principal }, {
+        name: reqStr(b, "name"),
+        ...(typeof b.description === "string" ? { description: b.description } : {}),
+        ...(Array.isArray(b.domains) ? { domains: b.domains as string[] } : {}),
+      });
+      return json(201, { campaign });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/arena/campaigns/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", arenaResource(ctx.auth.orgId));
+      const campaign = await getCampaign(ctx.auth.tenant, ctx.params.id!);
+      if (!campaign) throw new NotFoundError("campaign not found");
+      const [runs, snapshots] = await Promise.all([
+        listCampaignRuns(ctx.auth.tenant, ctx.params.id!),
+        listSnapshots(ctx.auth.tenant, { campaignId: ctx.params.id! }),
+      ]);
+      return json(200, { campaign, runs, snapshots });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/arena/campaigns/:id/runs",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", arenaResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const link = await addRun({ ...ctx.auth.tenant, principal: ctx.auth.principal }, ctx.params.id!, reqStr(b, "runId"));
+      return json(201, { link });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/arena/campaigns/:id/close",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", arenaResource(ctx.auth.orgId));
+      const campaign = await closeCampaign({ ...ctx.auth.tenant, principal: ctx.auth.principal }, ctx.params.id!);
+      return json(200, { campaign });
+    }),
+  });
+
+  // --- Arena: snapshots, trend, benchmark --------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/arena/snapshots",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", arenaResource(ctx.auth.orgId));
+      const snapshots = await listSnapshots(ctx.auth.tenant, {});
+      const [latest, trend] = await Promise.all([
+        latestSnapshot(ctx.auth.tenant),
+        postureTrend(ctx.auth.tenant),
+      ]);
+      return json(200, { snapshots, latest, trend });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/arena/snapshots",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", arenaResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const snapshot = await captureSnapshot({ ...ctx.auth.tenant, principal: ctx.auth.principal }, {
+        ...(typeof b.campaignId === "string" ? { campaignId: b.campaignId } : {}),
+      });
+      return json(201, { snapshot });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/arena/benchmark",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", arenaResource(ctx.auth.orgId));
+      const benchmark = await computeBenchmark(ctx.auth.tenant);
+      return json(200, { benchmark });
     }),
   });
 

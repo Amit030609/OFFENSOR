@@ -58,6 +58,15 @@ exploitation is registered but gated.
 
 - Product guide, modules, API and safety kernel: [`docs/ENGINE.md`](docs/ENGINE.md)
 
+## Offensor Arena (M3 — shipped)
+
+Continuous validation & benchmarking over signed evidence: campaigns group
+Engine runs, immutable snapshots capture the Offensor Score over time, trends
+show movement, and peer benchmarks are anonymised, aggregate-only and
+cohort-gated (no manufactured "industry average").
+
+- Product guide, grades, honest benchmarking and API: [`docs/ARENA.md`](docs/ARENA.md)
+
 ## Safety model (non-negotiable)
 
 Offensor operates offensive capability **only** within explicit, signed
@@ -81,9 +90,10 @@ packages/
   evidence-schema/   offensor.evidence/v1: types, validation, Ed25519 + Merkle (dependency-free crypto)
   proof/             Proof backend: sign/store/verify/score/export evidence
   engine/            Engine: authorised, scoped assessment orchestration (safe reference modules)
+  arena/             Arena: continuous validation, posture snapshots, campaigns, honest benchmarking
   design-system/     Offensor brand tokens, fonts, logo, primitives
 services/
-  api/               HTTP gateway: /auth, /assets, /proof/*, /engine/*
+  api/               HTTP gateway: /auth, /assets, /proof/*, /engine/*, /arena/*
 apps/
   proof-web/         Offensor Proof customer console (React + Vite SPA)
 docs/
