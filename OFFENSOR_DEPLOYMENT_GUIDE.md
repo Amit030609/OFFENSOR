@@ -20,6 +20,21 @@ guide defines what production requires and what is already in place._
 **Secrets never go in Git, logs, test output or docs.** `.env`, `*.pem`, `*.key`
 are gitignored and verified absent from history.
 
+## Database bootstrap (roles + databases)
+- One idempotent script provisions the two non-superuser roles and the two
+  databases, for both local dev and CI:
+  `psql -v owner_pw='…' -v app_pw='…' -f scripts/db/bootstrap.sql` (run as a
+  superuser). `offensor_owner` owns the schema and runs migrations;
+  `offensor_app` is the runtime role to which Row-Level Security applies
+  (NOSUPERUSER, NOBYPASSRLS). Migrations grant table privileges to `offensor_app`.
+
+## Continuous integration
+- `.github/workflows/ci.yml` runs on every push to `main` and every pull
+  request: `pnpm install --frozen-lockfile`, lint (informational), `typecheck`,
+  `build`, and the full `pnpm -r test` gate against an ephemeral Postgres 16
+  service (so RLS / tenant-isolation / API tests run in CI). CI DB credentials
+  are throwaway and local to the runner; no real secrets are used.
+
 ## Database migrations
 - Forward-only SQL in `packages/data/migrations`, applied by the runner
   (`node packages/data/dist/cli/migrate.js`), which takes an advisory lock and
@@ -36,9 +51,10 @@ topologies, data residency and customer-managed keys — delivered as architectu
 
 ## Observability & operations (pending — M8)
 Health checks · structured logs · metrics · error monitoring · request tracing ·
-gateway rate limiting · backup & recovery procedures · deployment automation
-(CI/CD) · rollback strategy · dependency & container scanning · performance
+gateway rate limiting · backup & recovery procedures · deployment automation ·
+rollback strategy · dependency & container scanning · performance
 baselines. These are **not yet implemented**; tracked in the master plan.
+CI (install/typecheck/build/test with Postgres) **is** implemented — see above.
 
 ## What exists today
 Deterministic local bring-up (Postgres + migrations + `.env`), a tested API, and

@@ -65,3 +65,24 @@ Every major UI milestone is run in a real browser (pre-installed Chromium +
 Playwright), screenshotted at desktop and mobile, and captured in a visual review
 document before being declared complete. Current reference screenshots for Proof
 live in `docs/screenshots/`.
+
+---
+
+## Implementation status (M5)
+
+This design system is implemented and shipped in two layers:
+
+1. **`@offensor/design-system`** — the brand foundation: the real offensor.com
+   palette (obsidian / paper / iron), Geist + Geist Mono, and typed tokens
+   exposed as `--ofs-*` CSS variables plus `ofs-*` primitives (buttons, cards,
+   pills, inputs, tables). Contrast and token↔CSS consistency are unit-tested.
+2. **`apps/console` (`cx-*` layer)** — the application shell and product UI
+   (top bar, product switcher, contextual sidebar, tiles, gauge, severity bars,
+   sparklines, drawers, toasts, empty/loading/error states). It **invents no new
+   colours or fonts** — every value derives from `--ofs-*` tokens — and is
+   responsive (desktop → mobile) with `:focus-visible`, a skip link and
+   `prefers-reduced-motion` support.
+
+Reviewed in a real browser at desktop (1440×900) and mobile (390×844);
+screenshots in [`screenshots/console/`](screenshots/console/). See
+[`docs/CONSOLE.md`](docs/CONSOLE.md).

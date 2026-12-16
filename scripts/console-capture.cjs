@@ -1,0 +1,95 @@
+/**
+ * Offensor unified console — visual review capture.
+ *
+ * Logs in through the real UI against the running API, then screenshots every
+ * primary screen at desktop and mobile widths. Output: screenshots/console/.
+ *
+ *   node scripts/console-capture.cjs
+ */
+const { chromium } = require("playwright");
+const path = require("node:path");
+const fs = require("node:fs");
+
+const BASE = process.env.E2E_BASE || "http://127.0.0.1:4174";
+const EMAIL = "security.lead@meridian-demo.offensor.com";
+const PASSWORD = "proof-demo-password-2026";
+const OUT = path.join(__dirname, "..", "screenshots", "console");
+
+async function firstEvidenceId(page) {
+  // Pull one evidence id from the API so we can deep-link the detail screen.
+  const id = await page.evaluate(async () => {
+    const s = JSON.parse(localStorage.getItem("offensor.console.session") || "null");
+    if (!s) return null;
+    const r = await fetch("/api/proof/evidence?limit=1", { headers: { authorization: `Bearer ${s.token}` } });
+    const j = await r.json();
+    return j.evidence && j.evidence[0] ? j.evidence[0].id : null;
+  });
+  return id;
+}
+async function firstRunId(page) {
+  return page.evaluate(async () => {
+    const s = JSON.parse(localStorage.getItem("offensor.console.session") || "null");
+    if (!s) return null;
+    const r = await fetch("/api/engine/runs", { headers: { authorization: `Bearer ${s.token}` } });
+    const j = await r.json();
+    return j.runs && j.runs[0] ? j.runs[0].id : null;
+  });
+}
+
+async function shoot(page, hash, name) {
+  await page.goto(`${BASE}/${hash}`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(650);
+  await page.screenshot({ path: path.join(OUT, name), fullPage: true });
+  console.log(`[capture] ${name}`);
+}
+
+async function run(device, suffix, size) {
+  const browser = await chromium.launch({ args: ["--no-sandbox"] });
+  const context = await browser.newContext({ viewport: size, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+
+  // Login screen (logged out).
+  await page.goto(`${BASE}/#/login`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(OUT, `01-login-${suffix}.png`), fullPage: true });
+  console.log(`[capture] 01-login-${suffix}.png`);
+
+  // Sign in through the form.
+  await page.fill('input[type="email"]', EMAIL);
+  await page.fill('input[type="password"]', PASSWORD);
+  await page.click('button[type="submit"]');
+  await page.waitForFunction(() => !!localStorage.getItem("offensor.console.session"), null, { timeout: 10000 });
+  await page.waitForTimeout(600);
+
+  const evId = await firstEvidenceId(page);
+  const runId = await firstRunId(page);
+
+  await shoot(page, "#/", `02-overview-${suffix}.png`);
+  await shoot(page, "#/engine/runs", `03-engine-runs-${suffix}.png`);
+  if (runId) await shoot(page, `#/engine/runs/${runId}`, `04-engine-run-detail-${suffix}.png`);
+  await shoot(page, "#/engine/scopes", `05-engine-scopes-${suffix}.png`);
+  await shoot(page, "#/arena/posture", `06-arena-posture-${suffix}.png`);
+  await shoot(page, "#/arena/campaigns", `07-arena-campaigns-${suffix}.png`);
+  await shoot(page, "#/forecast", `08-forecast-${suffix}.png`);
+  await shoot(page, "#/proof/evidence", `09-proof-evidence-${suffix}.png`);
+  if (evId) {
+    await page.goto(`${BASE}/#/proof/evidence/${evId}`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(400);
+    await page.click("text=Verify signature").catch(() => {});
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(OUT, `10-proof-evidence-detail-${suffix}.png`), fullPage: true });
+    console.log(`[capture] 10-proof-evidence-detail-${suffix}.png`);
+  }
+  await shoot(page, "#/proof/score", `11-proof-score-${suffix}.png`);
+
+  await browser.close();
+}
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  console.log("[capture] desktop…");
+  await run("desktop", "desktop", { width: 1440, height: 900 });
+  console.log("[capture] mobile…");
+  await run("mobile", "mobile", { width: 390, height: 844 });
+  console.log("[capture] done →", OUT);
+})().catch((e) => { console.error(e); process.exit(1); });

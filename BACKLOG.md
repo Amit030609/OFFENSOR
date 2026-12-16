@@ -1,6 +1,6 @@
 # Offensor — Backlog (root status board)
 
-_Last updated: 2026-12-16 · **233 tests green** (typecheck + build + full suite)._
+_Last updated: 2026-12-16 · **244 tests green** (typecheck + build + full suite + console visual review)._
 
 This is the top-line status board. The **detailed, line-item register** lives in
 [`docs/BACKLOG.md`](docs/BACKLOG.md); the strategy and roadmap live in
@@ -13,14 +13,15 @@ This is the top-line status board. The **detailed, line-item register** lives in
 | M2 — Offensor Engine (authorised orchestration, safe modules, safety kernel) | ✅ |
 | M3 — Offensor Arena (campaigns, snapshots, trends, honest benchmarking) | ✅ |
 | M4 — Offensor Forecast (tiers, projections, exposure; honest) | ✅ |
-| M5 — Unified web console (premium shell + data-connected product UIs) | 🚧 in progress |
+| M5 — Unified web console (premium shell + data-connected product UIs) | ✅ |
 | M6 — Compliance Hub + Trust Centre | ⬜ |
 | M7 — Elite, Sovereign, Labs, Partners | ⬜ |
 | M8 — Unified experience & commercial/production readiness | ⬜ |
 
 Branches/PRs: M1 `claude/m1-proof` (#1) · M2 `claude/m2-engine` (#2) · M3
-`claude/m3-arena` (#3) · M4 `claude/m4-forecast` (#4) — stacked, each targeting
-the previous; merge into `main` in order.
+`claude/m3-arena` (#3) · M4 `claude/m4-forecast` (#4) · master docs
+`claude/m5-master-plan` (#5) · M5 console `claude/m5-console` — stacked, each
+targeting the previous; merge into `main` in order.
 
 Honesty: a milestone is ✅ only when implemented, integrated, tested and pushed.
 Integration boundaries awaiting credentials are labelled as such, never
