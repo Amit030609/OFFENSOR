@@ -101,6 +101,28 @@ import {
   getForecast,
   listForecasts,
 } from "@offensor/forecast";
+import {
+  adoptFramework,
+  archiveAdoption,
+  listAdoptions,
+  assignControlOwner,
+  listAssignments,
+  computeComplianceStatus,
+  captureAssessment,
+  listAssessments,
+  getAssessment,
+} from "@offensor/compliance";
+import {
+  getTrustProfile,
+  upsertTrustProfile,
+  acceptRisk,
+  withdrawRiskAcceptance,
+  listRiskAcceptances,
+  listAuthorizations,
+  generateAssuranceDoc,
+  listAssuranceDocs,
+  getAssuranceDoc,
+} from "@offensor/trust";
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
@@ -219,6 +241,14 @@ function arenaResource(orgId: OrgId) {
 
 function forecastResource(orgId: OrgId) {
   return { type: "forecast" as const, attributes: { orgId } };
+}
+
+function complianceResource(orgId: OrgId) {
+  return { type: "compliance" as const, attributes: { orgId } };
+}
+
+function trustResource(orgId: OrgId) {
+  return { type: "trust" as const, attributes: { orgId } };
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -978,6 +1008,258 @@ export function buildRouter(services: AppServices): Router {
       const forecast = await getForecast(ctx.auth.tenant, ctx.params.id!);
       if (!forecast) throw new NotFoundError("forecast not found");
       return json(200, { forecast });
+    }),
+  });
+
+  // --- Compliance Hub ----------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/compliance/status",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", complianceResource(ctx.auth.orgId));
+      const includeAllParam = ctx.query.get("includeAll");
+      const includeAll = includeAllParam === "true" || includeAllParam === "1";
+      const status = await computeComplianceStatus(ctx.auth.tenant, { includeAll });
+      return json(200, { status });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/compliance/adoptions",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", complianceResource(ctx.auth.orgId));
+      const adoptions = await listAdoptions(ctx.auth.tenant);
+      return json(200, { adoptions });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/compliance/adoptions",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", complianceResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const adoption = await adoptFramework(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        reqStr(b, "frameworkId"),
+      );
+      return json(201, { adoption });
+    }),
+  });
+
+  router.add({
+    method: "DELETE",
+    pattern: "/compliance/adoptions/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", complianceResource(ctx.auth.orgId));
+      const adoption = await archiveAdoption(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+      );
+      return json(200, { adoption });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/compliance/assignments",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", complianceResource(ctx.auth.orgId));
+      const frameworkId = ctx.query.get("frameworkId") ?? undefined;
+      const assignments = await listAssignments(ctx.auth.tenant, frameworkId);
+      return json(200, { assignments });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/compliance/assignments",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", complianceResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const assignment = await assignControlOwner(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          frameworkId: reqStr(b, "frameworkId"),
+          controlRef: reqStr(b, "controlRef"),
+          ...(typeof b.ownerUserId === "string" ? { ownerUserId: b.ownerUserId } : {}),
+          ...(typeof b.note === "string" ? { note: b.note } : {}),
+        },
+      );
+      return json(201, { assignment });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/compliance/assessments",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", complianceResource(ctx.auth.orgId));
+      const frameworkId = ctx.query.get("frameworkId") ?? undefined;
+      const assessments = await listAssessments(ctx.auth.tenant, frameworkId);
+      return json(200, { assessments });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/compliance/assessments",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", complianceResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const assessment = await captureAssessment(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        reqStr(b, "frameworkId"),
+      );
+      return json(201, { assessment });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/compliance/assessments/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", complianceResource(ctx.auth.orgId));
+      const assessment = await getAssessment(ctx.auth.tenant, ctx.params.id!);
+      if (!assessment) throw new NotFoundError("assessment not found");
+      return json(200, { assessment });
+    }),
+  });
+
+  // --- Trust Centre ------------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/trust/profile",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", trustResource(ctx.auth.orgId));
+      const profile = await getTrustProfile(ctx.auth.tenant);
+      return json(200, { profile });
+    }),
+  });
+
+  router.add({
+    method: "PUT",
+    pattern: "/trust/profile",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", trustResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const profile = await upsertTrustProfile(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          ...(typeof b.legalName === "string" ? { legalName: b.legalName } : {}),
+          ...(typeof b.statement === "string" ? { statement: b.statement } : {}),
+          ...(typeof b.contactEmail === "string" ? { contactEmail: b.contactEmail } : {}),
+          ...(typeof b.published === "boolean" ? { published: b.published } : {}),
+        },
+      );
+      return json(200, { profile });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/trust/authorizations",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", trustResource(ctx.auth.orgId));
+      const summary = await listAuthorizations(ctx.auth.tenant);
+      return json(200, summary);
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/trust/risk-acceptances",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", trustResource(ctx.auth.orgId));
+      const acceptances = await listRiskAcceptances(ctx.auth.tenant);
+      return json(200, { acceptances });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/trust/risk-acceptances",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", trustResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const acceptance = await acceptRisk(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          findingId: reqStr(b, "findingId"),
+          title: reqStr(b, "title"),
+          reason: reqStr(b, "reason"),
+          ...(typeof b.evidenceId === "string" ? { evidenceId: b.evidenceId } : {}),
+          ...(typeof b.expiresAt === "string" ? { expiresAt: b.expiresAt } : {}),
+        },
+      );
+      return json(201, { acceptance });
+    }),
+  });
+
+  router.add({
+    method: "DELETE",
+    pattern: "/trust/risk-acceptances/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", trustResource(ctx.auth.orgId));
+      const acceptance = await withdrawRiskAcceptance(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+      );
+      return json(200, { acceptance });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/trust/assurance",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", trustResource(ctx.auth.orgId));
+      const documents = await listAssuranceDocs(ctx.auth.tenant);
+      return json(200, { documents });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/trust/assurance",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", trustResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const document = await generateAssuranceDoc(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        typeof b.title === "string" ? b.title : undefined,
+      );
+      return json(201, { document });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/trust/assurance/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", trustResource(ctx.auth.orgId));
+      const document = await getAssuranceDoc(ctx.auth.tenant, ctx.params.id!);
+      if (!document) throw new NotFoundError("assurance document not found");
+      return json(200, { document });
     }),
   });
 

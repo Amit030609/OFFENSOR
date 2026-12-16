@@ -81,6 +81,8 @@ async function run(device, suffix, size) {
     console.log(`[capture] 10-proof-evidence-detail-${suffix}.png`);
   }
   await shoot(page, "#/proof/score", `11-proof-score-${suffix}.png`);
+  await shoot(page, "#/compliance/frameworks", `12-compliance-${suffix}.png`);
+  await shoot(page, "#/trust/centre", `13-trust-${suffix}.png`);
 
   await browser.close();
 }

@@ -25,6 +25,8 @@ const { ingestEvidence, addRetest } = await import(d("packages/proof/dist/index.
 const { createScope, approveScope, createRun, executeRun } = await import(d("packages/engine/dist/index.js"));
 const { createCampaign, captureSnapshot } = await import(d("packages/arena/dist/index.js"));
 const { generateForecast } = await import(d("packages/forecast/dist/index.js"));
+const { adoptFramework, assignControlOwner, captureAssessment } = await import(d("packages/compliance/dist/index.js"));
+const { upsertTrustProfile, acceptRisk, generateAssuranceDoc } = await import(d("packages/trust/dist/index.js"));
 
 const DEMO = {
   orgName: "Meridian Financial (Demo)",
@@ -43,17 +45,22 @@ function ev(kinds) {
 
 async function wipeExisting() {
   await withAdmin(async (db) => {
-    // audit_log and retest_history are append-only (deny_mutation trigger), which
-    // otherwise blocks the ON DELETE CASCADE. Disable those triggers just for this
+    // Several tables are append-only (deny_mutation trigger), which otherwise
+    // blocks the ON DELETE CASCADE. Disable those triggers just for this
     // administrative wipe of demo data, then restore them.
-    await db.query(`ALTER TABLE audit_log DISABLE TRIGGER USER`);
-    await db.query(`ALTER TABLE retest_history DISABLE TRIGGER USER`);
+    // Discover every append-only table (deny_mutation trigger) so the cascade
+    // delete is not blocked; this stays correct as new such tables are added.
+    const rows = await db.query(
+      `SELECT tgrelid::regclass::text AS tbl FROM pg_trigger
+       WHERE NOT tgisinternal AND tgfoid = 'deny_mutation'::regproc`,
+    );
+    const appendOnly = rows.map((r) => r.tbl);
+    for (const t of appendOnly) await db.query(`ALTER TABLE ${t} DISABLE TRIGGER USER`);
     try {
       await db.query(`DELETE FROM organizations WHERE slug = $1`, [DEMO.orgSlug]);
       await db.query(`DELETE FROM users WHERE email = $1`, [DEMO.email]);
     } finally {
-      await db.query(`ALTER TABLE audit_log ENABLE TRIGGER USER`);
-      await db.query(`ALTER TABLE retest_history ENABLE TRIGGER USER`);
+      for (const t of appendOnly) await db.query(`ALTER TABLE ${t} ENABLE TRIGGER USER`);
     }
   });
 }
@@ -237,6 +244,30 @@ async function main() {
   console.log("[seed] generating a 90-day posture forecast…");
   const forecast = await generateForecast(pctx, { horizonDays: 90 });
   console.log(`[seed]   forecast ${forecast.id} → tier ${forecast.tier} (${forecast.confidence} confidence)`);
+
+  // ---- Compliance Hub: adopt frameworks, assign an owner, snapshot ---------
+  console.log("[seed] adopting compliance frameworks + capturing an assessment…");
+  for (const fw of ["iso27001", "soc2", "pcidss"]) await adoptFramework(pctx, fw);
+  await assignControlOwner(pctx, { frameworkId: "iso27001", controlRef: "A.8.3", ownerUserId: user.id, note: "Identity & access team" });
+  await assignControlOwner(pctx, { frameworkId: "soc2", controlRef: "CC6.1", ownerUserId: user.id });
+  const assessment = await captureAssessment(pctx, "iso27001");
+  console.log(`[seed]   ISO 27001 assessment ${assessment.id} → ${assessment.coveredControls}/${assessment.totalControls} controls evidenced`);
+
+  // ---- Trust Centre: profile, a risk acceptance, an assurance document -----
+  console.log("[seed] publishing a trust profile + recording governance decisions…");
+  await upsertTrustProfile(pctx, {
+    legalName: "Meridian Financial Group Ltd",
+    statement: "Meridian runs a continuous, evidence-backed security assurance programme with Offensor.",
+    contactEmail: "security@meridian-demo.offensor.com",
+    published: true,
+  });
+  await acceptRisk(pctx, {
+    findingId: "MRD-004",
+    title: "Accept residual risk on legacy reporting endpoint",
+    reason: "Endpoint is network-isolated and scheduled for decommission next quarter; compensating monitoring is in place.",
+  });
+  const assurance = await generateAssuranceDoc(pctx, "Meridian — quarterly assurance summary");
+  console.log(`[seed]   assurance document ${assurance.id} → score ${assurance.content.score}, ${assurance.content.authorizations.active} active authorisation(s)`);
 
   console.log("\n[seed] done.");
   console.log(`[seed]   org:   ${org.name}  (${org.id})`);

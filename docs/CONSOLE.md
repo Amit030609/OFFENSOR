@@ -1,8 +1,9 @@
 # Offensor Unified Console (`apps/console`)
 
 The single, premium operator surface for the Offensor platform. One application
-shell presents every shipped product — **Proof**, **Engine**, **Arena** and
-**Forecast** — against the real backend, with forthcoming products shown as
+shell presents every shipped product — **Proof**, **Engine**, **Arena**,
+**Forecast**, **Compliance Hub** and **Trust Centre** — against the real
+backend, with forthcoming products shown as
 explicitly disabled "coming soon" entries so the portfolio is complete and
 honest.
 
@@ -35,6 +36,8 @@ honest.
 | `#/proof/evidence` | Evidence ledger | signed records, filters |
 | `#/proof/evidence/:id` | Evidence detail | server-side signature verification |
 | `#/proof/score` | Offensor Score | score breakdown, freshness, signing key |
+| `#/compliance/frameworks` | Compliance Hub | adopt frameworks, assign control owners, evidence-backed coverage/gaps, immutable assessments |
+| `#/trust/centre` | Trust Centre | trust profile, authorisations (from Engine), immutable risk acceptances, assurance documents |
 
 ## Honesty guarantees (enforced in the UI)
 

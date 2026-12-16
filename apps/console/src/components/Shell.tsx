@@ -41,8 +41,14 @@ export const PRODUCTS: ProductDef[] = [
       { to: "#/proof/score", label: "Offensor Score", icon: "◎" },
     ],
   },
-  { key: "compliance", label: "Compliance Hub", to: "#/soon/compliance", available: false, nav: [] },
-  { key: "trust", label: "Trust Centre", to: "#/soon/trust", available: false, nav: [] },
+  {
+    key: "compliance", label: "Compliance Hub", to: "#/compliance/frameworks", available: true,
+    nav: [{ to: "#/compliance/frameworks", label: "Frameworks & controls", icon: "▦" }],
+  },
+  {
+    key: "trust", label: "Trust Centre", to: "#/trust/centre", available: true,
+    nav: [{ to: "#/trust/centre", label: "Assurance & governance", icon: "◉" }],
+  },
   { key: "elite", label: "Elite", to: "#/soon/elite", available: false, nav: [] },
   { key: "partners", label: "Partners", to: "#/soon/partners", available: false, nav: [] },
 ];

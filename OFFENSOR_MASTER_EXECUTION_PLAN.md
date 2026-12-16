@@ -43,8 +43,8 @@ crypto on Node built-ins. **233 automated tests green** at the time of writing
 | 5 | **Elite** | — | — | — | ⬜ not started |
 | 6 | **Sovereign** | — | — | — | ⬜ not started (architecture only) |
 | 7 | **Labs** | — | — | — | ⬜ not started |
-| 8 | **Trust Centre** | — | — | — | ⬜ not started |
-| 9 | **Compliance Hub** | partial (frameworks live in Proof) | `/proof/frameworks` | — | 🟡 foundations only |
+| 8 | **Trust Centre** | `@offensor/trust` | `/trust/*` | `apps/console` | ✅ backend+API+tests (7+API) + console UI |
+| 9 | **Compliance Hub** | `@offensor/compliance` | `/compliance/*` | `apps/console` | ✅ backend+API+tests (12+API) + console UI |
 | 10 | **Partners** | — | — | — | ⬜ not started (org model exists) |
 
 ### Security domains (assessment coverage, via Engine safe modules)
@@ -81,8 +81,9 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 | Engine → Proof | each finding ingested as a signed evidence record (`source: engine`) ✅ |
 | Arena → Proof/Engine | snapshots score Proof evidence; campaigns group Engine runs ✅ |
 | Forecast → Arena/Proof | projections from snapshot history + current evidence ✅ |
-| Compliance Hub → Proof | control/framework mapping over evidence (frameworks live; hub UI/assessments pending) 🟡 |
-| Trust Centre → Engine | authorisation scopes & consent feed Engine run authorisation (scopes live in Engine; Trust Centre surface pending) 🟡 |
+| Compliance Hub → Proof | adoptions + control ownership overlay the evidence→control coverage Proof computes; immutable assessments ✅ |
+| Trust Centre → Engine | Trust Centre reads Engine authorisation scopes (single source of truth) for its authorisations surface ✅ |
+| Trust Centre → Proof | assurance documents snapshot the Offensor Score, evidence totals and framework coverage ✅ |
 | Partners → all | partner org → customer tenants, portfolio roll-ups (org model exists; partner layer pending) ⬜ |
 | Elite → Engine/Proof | engagement planning, deliverables over runs+evidence ⬜ |
 
@@ -93,7 +94,8 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 ### Engineering gaps
 - ~~No unified **web console**~~ — ✅ resolved in M5: `apps/console` is one shell over Proof/Engine/Arena/Forecast, wired to the live API.
 - No **public website**, **sign-up/onboarding** UI, or account/subscription administration UI. _(M8)_
-- Compliance Hub, Trust Centre, Elite, Sovereign, Labs, Partners: no domain packages yet. _(M6–M7)_
+- Compliance Hub (`@offensor/compliance`) and Trust Centre (`@offensor/trust`): ✅ delivered (M6).
+- Elite, Sovereign, Labs, Partners: no domain packages yet. _(M7)_
 - No notification subsystem; no integration/connector framework (boundaries only). _(M8)_
 
 ### UI/UX gaps
@@ -181,10 +183,12 @@ Verified against the live repository, not prior reports:
   from every tracked tree).
 - **CI established:** `.github/workflows/ci.yml` + `scripts/db/bootstrap.sql`
   (ADR-0014). CI runs the full gate against an ephemeral Postgres 16.
-- **Milestone truth:** M0–M5 are implemented, tested and (as of this directive)
-  being integrated into `main` in order. M6–M8 are **not yet implemented**; they
-  are the remaining roadmap below. No product beyond Proof/Engine/Arena/Forecast
-  has a backend yet; Compliance Hub exists only as framework tables inside Proof.
+- **Milestone truth:** M0–M5 are implemented, tested and integrated into `main`
+  (PRs #1–#6 merged in dependency order; ADR-0014). **M6 (Compliance Hub + Trust
+  Centre) is implemented, tested and on `claude/m6-compliance-trust`** awaiting
+  merge (ADR-0015): `@offensor/compliance` and `@offensor/trust` backends,
+  migration 0009 (RLS), `/compliance/*` + `/trust/*` API with RBAC, and both
+  console screens are live and data-connected. M7–M8 remain the roadmap below.
 
 ### Default branch
 The repository's default branch is `claude/verify-access`; all planning docs and
@@ -194,9 +198,13 @@ go-ahead, because it is a repository-wide setting that also affects how fresh
 cloud sessions check the project out.
 
 ### Acceptance criteria (M6–M8)
-- **M6:** Compliance Hub + Trust Centre — backend packages + migrations (RLS) +
-  API (RBAC/ABAC) + console UIs + tests; genuine integration with Engine/Proof
-  (finding → evidence → control mapping → governance), not diagrams.
+- **M6 ✅ (delivered):** Compliance Hub + Trust Centre — backend packages
+  (`@offensor/compliance`, `@offensor/trust`) + migration 0009 (ENABLE+FORCE RLS,
+  append-only snapshots) + `/compliance/*` and `/trust/*` API (RBAC/ABAC) +
+  console UIs + tests (12 compliance, 7 trust, 6 API, all green). Genuine
+  integration with Proof (finding → evidence → control coverage → adoptions &
+  ownership → governance) and Engine (authorisations surface reads scopes), not
+  diagrams. Demo seed exercises the full flow; desktop/mobile visual review done.
 - **M7:** Elite, Sovereign, Labs, Partners — each with real backend + API + UI +
   tests, integrated with shared identity/assets/evidence/audit; Sovereign as
   architecture + configuration where infrastructure is unavailable.
