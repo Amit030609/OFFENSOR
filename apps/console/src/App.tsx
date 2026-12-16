@@ -1,0 +1,73 @@
+import { useEffect } from "react";
+import { useAuth } from "./auth.js";
+import { useHashRoute, matchFirst, navigate, type Route } from "./router.js";
+import { ToastProvider, Empty } from "./components/ui.js";
+import { Shell } from "./components/Shell.js";
+import { Login } from "./screens/Login.js";
+import { Overview } from "./screens/Overview.js";
+import { Scopes } from "./screens/engine/Scopes.js";
+import { Runs } from "./screens/engine/Runs.js";
+import { RunDetail } from "./screens/engine/RunDetail.js";
+import { Posture } from "./screens/arena/Posture.js";
+import { Campaigns } from "./screens/arena/Campaigns.js";
+import { Forecast } from "./screens/forecast/Forecast.js";
+import { Evidence } from "./screens/proof/Evidence.js";
+import { EvidenceDetail } from "./screens/proof/EvidenceDetail.js";
+import { Score } from "./screens/proof/Score.js";
+
+const ROUTES: Route[] = [
+  { path: "/", render: () => <Overview /> },
+  { path: "/engine/runs", render: () => <Runs /> },
+  { path: "/engine/runs/:id", render: (p) => <RunDetail id={p.id!} /> },
+  { path: "/engine/scopes", render: () => <Scopes /> },
+  { path: "/arena/posture", render: () => <Posture /> },
+  { path: "/arena/campaigns", render: () => <Campaigns /> },
+  { path: "/forecast", render: () => <Forecast /> },
+  { path: "/proof/evidence", render: () => <Evidence /> },
+  { path: "/proof/evidence/:id", render: (p) => <EvidenceDetail id={p.id!} /> },
+  { path: "/proof/score", render: () => <Score /> },
+];
+
+function SoonProduct({ which }: { which: string }) {
+  const label = which.charAt(0).toUpperCase() + which.slice(1);
+  return (
+    <Empty
+      title={`${label} — coming soon`}
+      hint="This product is on the Offensor roadmap. Its backend, UI and integrations are being built out milestone by milestone. It is intentionally shown here so the portfolio is complete and honest."
+      action={<button className="ofs-btn ofs-btn--ghost" onClick={() => navigate("#/")}>Back to overview</button>}
+    />
+  );
+}
+
+export function App() {
+  const { session } = useAuth();
+  const hash = useHashRoute();
+  const path = (hash || "#/").replace(/^#/, "") || "/";
+
+  // Auth gate: everything except the login screen requires a session.
+  useEffect(() => {
+    if (!session && path !== "/login") navigate("#/login");
+    if (session && path === "/login") navigate("#/");
+  }, [session, path]);
+
+  return (
+    <ToastProvider>
+      {(() => {
+        if (path === "/login" || !session) return <Login />;
+
+        if (path.startsWith("/soon/")) {
+          return <Shell><SoonProduct which={path.split("/")[2] ?? "product"} /></Shell>;
+        }
+
+        const matched = matchFirst(ROUTES, hash);
+        return (
+          <Shell>
+            {matched ? matched.route.render(matched.params) : (
+              <Empty title="Page not found" hint="That route does not exist in the console." action={<button className="ofs-btn ofs-btn--primary" onClick={() => navigate("#/")}>Back to overview</button>} />
+            )}
+          </Shell>
+        );
+      })()}
+    </ToastProvider>
+  );
+}

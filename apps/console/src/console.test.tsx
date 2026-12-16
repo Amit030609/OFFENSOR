@@ -1,0 +1,75 @@
+import { describe, it, expect, beforeAll } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { shortId, relTime, pct, titleCase } from "./format.js";
+import { Badge, SeverityPill, SeverityBar, ScoreGauge, Sparkline, Empty } from "./components/ui.js";
+import { loadSession, saveSession, clearSession, type Session } from "./api.js";
+
+describe("format helpers", () => {
+  it("shortId strips the prefix and truncates", () => {
+    expect(shortId("evr_01ABCDEFGHIJKLMNOP", 6)).toBe("01ABCD…");
+    expect(shortId("short")).toBe("short");
+  });
+  it("relTime handles empty and recent values", () => {
+    expect(relTime(null)).toBe("—");
+    expect(relTime(new Date().toISOString())).toBe("just now");
+  });
+  it("pct rounds to whole percent", () => {
+    expect(pct(0.3334)).toBe("33%");
+    expect(pct(1)).toBe("100%");
+  });
+  it("titleCase splits on separators", () => {
+    expect(titleCase("insufficient_data")).toBe("Insufficient Data");
+    expect(titleCase("web_api")).toBe("Web Api");
+  });
+});
+
+describe("presentational components render data-backed markup", () => {
+  it("Badge labels from its kind by default", () => {
+    expect(renderToStaticMarkup(<Badge kind="completed" />)).toContain("Completed");
+  });
+  it("SeverityPill shows the severity", () => {
+    const html = renderToStaticMarkup(<SeverityPill severity="critical" />);
+    expect(html).toContain("critical");
+    expect(html).toContain("ofs-pill--critical");
+  });
+  it("SeverityBar renders a legend with real counts", () => {
+    const html = renderToStaticMarkup(<SeverityBar counts={{ critical: 1, high: 2, medium: 0, low: 0, info: 0 }} />);
+    expect(html).toContain("Critical");
+    expect(html).toContain(">1<");
+    expect(html).toContain(">2<");
+  });
+  it("ScoreGauge shows the score and grade", () => {
+    const html = renderToStaticMarkup(<ScoreGauge score={750} grade="B" />);
+    expect(html).toContain("750");
+    expect(html).toContain("B");
+  });
+  it("Sparkline refuses to draw with fewer than two points", () => {
+    expect(renderToStaticMarkup(<Sparkline values={[500]} />)).toContain("Not enough history");
+    expect(renderToStaticMarkup(<Sparkline values={[400, 500, 600]} />)).toContain("polyline");
+  });
+  it("Empty state renders an actionable title and hint", () => {
+    const html = renderToStaticMarkup(<Empty title="No forecast yet" hint="Generate a forecast." />);
+    expect(html).toContain("No forecast yet");
+    expect(html).toContain("Generate a forecast.");
+  });
+});
+
+describe("session persistence", () => {
+  beforeAll(() => {
+    const store = new Map<string, string>();
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+      clear: () => store.clear(),
+    };
+  });
+  it("round-trips a session and clears it", () => {
+    expect(loadSession()).toBeNull();
+    const s: Session = { token: "t", userId: "usr_1", orgId: "org_1", role: "admin" };
+    saveSession(s);
+    expect(loadSession()).toEqual(s);
+    clearSession();
+    expect(loadSession()).toBeNull();
+  });
+});

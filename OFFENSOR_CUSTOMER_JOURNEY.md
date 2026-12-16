@@ -42,3 +42,22 @@ scope · Arena campaign · Proof evidence generation · evidence verification ·
 compliance mapping · report generation · partner access · cross-tenant denial ·
 account suspension & session revocation. Deterministic fixtures; demo data clearly
 separated from live data.
+
+---
+
+## Implementation status (M5)
+
+The in-product journey is implemented in `apps/console`:
+
+- **Sign in** → single-org users land directly; multi-org users pick an org.
+- **Command centre** (`#/`) → one view across score, trend, exposure tier and
+  recent runs, with an actionable empty state when nothing is assessed yet.
+- **Authorise → assess → prove** → create and approve an Engine scope, run a
+  safe assessment, watch findings become signed Proof evidence, and verify a
+  record's signature — all without leaving the console.
+- **Track & forecast** → capture Arena posture snapshots, read the honest peer
+  benchmark, and generate a labelled posture forecast.
+
+Public website, self-service sign-up/onboarding and account/subscription
+administration remain in **M8**. Sample data in the console is clearly labelled
+`(Demo)`. See [`docs/CONSOLE.md`](docs/CONSOLE.md).

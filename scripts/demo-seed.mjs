@@ -22,6 +22,9 @@ const { tenant } = await import(d("packages/platform-core/dist/index.js"));
 const { registerUser, addMembership } = await import(d("packages/iam/dist/index.js"));
 const { createAsset } = await import(d("packages/assets/dist/index.js"));
 const { ingestEvidence, addRetest } = await import(d("packages/proof/dist/index.js"));
+const { createScope, approveScope, createRun, executeRun } = await import(d("packages/engine/dist/index.js"));
+const { createCampaign, captureSnapshot } = await import(d("packages/arena/dist/index.js"));
+const { generateForecast } = await import(d("packages/forecast/dist/index.js"));
 
 const DEMO = {
   orgName: "Meridian Financial (Demo)",
@@ -185,6 +188,55 @@ async function main() {
       controls: [{ framework: "iso27001", ref: "A.8.9" }, { framework: "pcidss", ref: "11.3" }, { framework: "soc2", ref: "CC7.1" }],
     },
   });
+
+  // ---- Arena: a baseline posture snapshot (before the Engine run) ----------
+  console.log("[seed] capturing baseline posture snapshot…");
+  await createCampaign(pctx, {
+    name: "Q4 2026 external posture review (Demo)",
+    description: "Quarterly review of the Meridian external attack surface.",
+    objective: { domains: ["web_api", "identity_cloud"] },
+  });
+  await captureSnapshot(pctx);
+
+  // ---- Engine: an authorised, executed assessment (all data declarative) ----
+  // The safe modules analyse only declared metadata — no third-party contact.
+  console.log("[seed] authorising an Engine scope and executing a safe run…");
+  const now = new Date();
+  const scope = await createScope(pctx, {
+    name: "Meridian external web assessment (Demo)",
+    description: "Authorised, read-only posture assessment of the public banking surface.",
+    domains: ["web_api"],
+    targets: [{ identifier: "https://banking.meridian-demo.example", assetId: assets.banking.id }],
+    allowAiTesting: false,
+    windowStart: new Date(now.getTime() - 3600_000).toISOString(),
+    windowEnd: new Date(now.getTime() + 30 * 86400_000).toISOString(),
+  });
+  await approveScope(pctx, scope.id, DEMO.email);
+  const run = await createRun(pctx, {
+    scopeId: scope.id,
+    name: "Banking surface — safe assessment (Demo)",
+    domain: "web_api",
+    target: {
+      identifier: "https://banking.meridian-demo.example",
+      assetId: assets.banking.id,
+      metadata: {
+        responseHeaders: { "x-frame-options": "DENY", "server": "nginx" },
+        tlsVersions: ["TLS1.0", "TLS1.2", "TLS1.3"],
+        exposedPaths: ["/", "/login", "/.git/config", "/backup.zip"],
+      },
+    },
+  });
+  const outcome = await executeRun(pctx, run.id);
+  console.log(`[seed]   run ${run.id} → ${outcome.run.status} (${outcome.summary.findings ?? 0} finding(s))`);
+
+  // ---- Arena: a second snapshot after the run, so there is a real trend -----
+  console.log("[seed] capturing post-assessment posture snapshot…");
+  await captureSnapshot(pctx);
+
+  // ---- Forecast: a 90-day projection off the captured history --------------
+  console.log("[seed] generating a 90-day posture forecast…");
+  const forecast = await generateForecast(pctx, { horizonDays: 90 });
+  console.log(`[seed]   forecast ${forecast.id} → tier ${forecast.tier} (${forecast.confidence} confidence)`);
 
   console.log("\n[seed] done.");
   console.log(`[seed]   org:   ${org.name}  (${org.id})`);

@@ -1,0 +1,121 @@
+import type { ReactNode } from "react";
+import { useAuth } from "../auth.js";
+import { useHashRoute } from "../router.js";
+import { shortId } from "../format.js";
+
+export interface SubNavItem { to: string; label: string; icon: string }
+export interface ProductDef {
+  key: string;
+  label: string;
+  to: string;
+  available: boolean;
+  nav: SubNavItem[];
+}
+
+/** The product portfolio in the switcher. Shipped products are available now;
+ *  the rest are shown as forthcoming (disabled) so the portfolio is honest. */
+export const PRODUCTS: ProductDef[] = [
+  { key: "overview", label: "Overview", to: "#/", available: true, nav: [] },
+  {
+    key: "engine", label: "Engine", to: "#/engine/runs", available: true,
+    nav: [
+      { to: "#/engine/runs", label: "Assessment runs", icon: "▸" },
+      { to: "#/engine/scopes", label: "Authorisation scopes", icon: "◆" },
+    ],
+  },
+  {
+    key: "arena", label: "Arena", to: "#/arena/posture", available: true,
+    nav: [
+      { to: "#/arena/posture", label: "Posture & benchmark", icon: "◈" },
+      { to: "#/arena/campaigns", label: "Campaigns", icon: "⚑" },
+    ],
+  },
+  {
+    key: "forecast", label: "Forecast", to: "#/forecast", available: true,
+    nav: [{ to: "#/forecast", label: "Risk forecast", icon: "◇" }],
+  },
+  {
+    key: "proof", label: "Proof", to: "#/proof/evidence", available: true,
+    nav: [
+      { to: "#/proof/evidence", label: "Evidence", icon: "▤" },
+      { to: "#/proof/score", label: "Offensor Score", icon: "◎" },
+    ],
+  },
+  { key: "compliance", label: "Compliance Hub", to: "#/soon/compliance", available: false, nav: [] },
+  { key: "trust", label: "Trust Centre", to: "#/soon/trust", available: false, nav: [] },
+  { key: "elite", label: "Elite", to: "#/soon/elite", available: false, nav: [] },
+  { key: "partners", label: "Partners", to: "#/soon/partners", available: false, nav: [] },
+];
+
+function pathOf(hash: string): string {
+  return (hash || "#/").replace(/^#/, "") || "/";
+}
+function productForHash(hash: string): ProductDef {
+  const p = pathOf(hash);
+  if (p === "/" || p === "") return PRODUCTS[0]!;
+  const seg = p.split("/").filter(Boolean)[0];
+  return PRODUCTS.find((x) => x.key === seg) ?? PRODUCTS[0]!;
+}
+function isActive(to: string, hash: string): boolean {
+  return pathOf(hash) === to.replace(/^#/, "");
+}
+
+export function Shell({ children }: { children: ReactNode }) {
+  const { session, logout } = useAuth();
+  const hash = useHashRoute();
+  const current = productForHash(hash);
+  const initials = (session?.userId ?? "u").replace(/^usr_/, "").slice(0, 2).toUpperCase();
+
+  return (
+    <div className="cx-app">
+      <a className="cx-skiplink" href="#main">Skip to content</a>
+      <header className="cx-topbar">
+        <a className="cx-brand" href="#/">
+          <img src="/offensor-mark.svg" alt="Offensor" />
+          <span>Offensor</span>
+        </a>
+        <nav className="cx-switch" aria-label="Products">
+          {PRODUCTS.map((p) => (
+            <a
+              key={p.key}
+              className={`cx-switch__item ${current.key === p.key ? "is-active" : ""}`}
+              href={p.available ? p.to : undefined}
+              aria-disabled={!p.available}
+              aria-current={current.key === p.key ? "page" : undefined}
+              title={p.available ? p.label : `${p.label} — coming soon`}
+            >
+              <span className="cx-dot" aria-hidden /> {p.label}
+            </a>
+          ))}
+        </nav>
+        <div className="cx-topbar__spacer" />
+        <div className="cx-topbar__tools">
+          <span className="cx-orgchip" title="Organisation">
+            <span aria-hidden>⬡</span> {session ? shortId(session.orgId, 8) : "—"}
+          </span>
+          <button type="button" className="cx-userchip" onClick={() => void logout()} title="Sign out">
+            <span className="cx-avatar" aria-hidden>{initials}</span>
+            {session?.role}
+          </button>
+        </div>
+      </header>
+
+      <div className="cx-body">
+        {current.nav.length > 0 ? (
+          <aside className="cx-sidebar" aria-label={`${current.label} navigation`}>
+            <div className="cx-sidebar__title">{current.label}</div>
+            {current.nav.map((item) => (
+              <a key={item.to} href={item.to} className={`cx-navlink ${isActive(item.to, hash) ? "is-active" : ""}`} aria-current={isActive(item.to, hash) ? "page" : undefined}>
+                <span className="cx-navlink__icon" aria-hidden>{item.icon}</span>
+                {item.label}
+              </a>
+            ))}
+          </aside>
+        ) : null}
+        <main className="cx-content" id="main">
+          <div className="cx-content__inner">{children}</div>
+        </main>
+      </div>
+    </div>
+  );
+}

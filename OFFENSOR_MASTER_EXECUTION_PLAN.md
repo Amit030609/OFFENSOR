@@ -36,10 +36,10 @@ crypto on Node built-ins. **233 automated tests green** at the time of writing
 ### Products
 | # | Product | Backend domain | API | UI | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | **Engine** | `@offensor/engine` | `/engine/*` | — | ✅ backend+API+tests (23) |
-| 2 | **Arena** | `@offensor/arena` | `/arena/*` | — | ✅ backend+API+tests (10) |
-| 3 | **Forecast** | `@offensor/forecast` | `/forecast` | — | ✅ backend+API+tests (9) |
-| 4 | **Proof** | `@offensor/proof` | `/proof/*` | `apps/proof-web` | ✅ backend+API+tests (17+9) + console |
+| 1 | **Engine** | `@offensor/engine` | `/engine/*` | `apps/console` | ✅ backend+API+tests (23) + console UI |
+| 2 | **Arena** | `@offensor/arena` | `/arena/*` | `apps/console` | ✅ backend+API+tests (10) + console UI |
+| 3 | **Forecast** | `@offensor/forecast` | `/forecast` | `apps/console` | ✅ backend+API+tests (9) + console UI |
+| 4 | **Proof** | `@offensor/proof` | `/proof/*` | `apps/proof-web` + `apps/console` | ✅ backend+API+tests (17+9) + console UI |
 | 5 | **Elite** | — | — | — | ⬜ not started |
 | 6 | **Sovereign** | — | — | — | ⬜ not started (architecture only) |
 | 7 | **Labs** | — | — | — | ⬜ not started |
@@ -91,14 +91,14 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 ## 4. Gap analysis
 
 ### Engineering gaps
-- No unified **web console** — only a single Proof SPA; Engine/Arena/Forecast have no UI. **(highest priority per founder)**
-- No **public website**, **sign-up/onboarding** UI, or account/subscription administration UI.
-- Compliance Hub, Trust Centre, Elite, Sovereign, Labs, Partners: no domain packages yet.
-- No notification subsystem; no integration/connector framework (boundaries only).
+- ~~No unified **web console**~~ — ✅ resolved in M5: `apps/console` is one shell over Proof/Engine/Arena/Forecast, wired to the live API.
+- No **public website**, **sign-up/onboarding** UI, or account/subscription administration UI. _(M8)_
+- Compliance Hub, Trust Centre, Elite, Sovereign, Labs, Partners: no domain packages yet. _(M6–M7)_
+- No notification subsystem; no integration/connector framework (boundaries only). _(M8)_
 
 ### UI/UX gaps
-- Current UI is a single product console; no shared application shell, global nav, product switcher, org switcher, global search, command palette, notifications.
-- No design-system coverage for tables, drawers, filters, modals, empty/error/loading states beyond Proof's bespoke components.
+- ~~Single product console; no shared shell / product switcher~~ — ✅ resolved in M5. Still outstanding: global search, command palette, notifications centre, an org *switcher* for multi-org users. _(M8)_
+- ~~No design-system coverage for tables, drawers, filters, empty/error/loading states~~ — ✅ the console adds all of these on design-system tokens.
 - No data-visualisation layer (attack-surface maps, posture trends, coverage heatmaps) — must be backed by real data only.
 
 ### Security & compliance gaps
@@ -122,7 +122,7 @@ the four shipped backends.
 | Milestone | Scope | Acceptance (summary) |
 | --- | --- | --- |
 | **M0–M4** | Foundations, Proof, Engine, Arena, Forecast | ✅ done: backend+API+tests; Proof has a console |
-| **M5 — Unified Console (UI transformation)** | `apps/console`: shared shell (global nav, product switcher, org switcher, search, notifications, auth), next-gen design system coverage, real data-connected screens for Proof/Engine/Arena/Forecast, empty/loading/error states, responsive + a11y | shell + ≥1 real workflow per shipped product, wired to live API, browser-reviewed with screenshots, component/E2E smoke tests |
+| **M5 — Unified Console (UI transformation)** | `apps/console`: shared shell (product switcher, contextual nav, org/user chips, skip link, auth gate), design-system-only styling, real data-connected screens for Proof/Engine/Arena/Forecast, empty/loading/error states, responsive + a11y | ✅ done: premium shell + real workflows per shipped product wired to the live `/api` gateway, browser-reviewed at desktop+mobile (22 screenshots), 11 component/session smoke tests, typecheck+build green. Deferred to M8: global search, command palette, notifications centre, org *switcher* (single-org login works today) |
 | **M6 — Compliance Hub + Trust Centre** | `@offensor/compliance` (assessments, control ownership, gap analysis, evidence mapping over Proof) + `@offensor/trust` (authorisation scopes surface, consent, risk acceptance, assurance docs) + API + console UIs | backend+API+tests; console workflows; frameworks sourced & versioned, not invented |
 | **M7 — Elite, Sovereign, Labs, Partners** | engagement mgmt; sovereign deployment config/architecture; research library; partner multi-tenant/white-label + portfolio | backend+API+tests + console UIs; Sovereign delivered as architecture + config where infra is unavailable |
 | **M8 — Unified experience & commercial readiness** | onboarding journey, account/subscription admin, entitlements, public website, notifications, reporting/exports, observability, CI/CD, deployment guide, performance baselines | end-to-end customer journey tested; commercial-readiness checklist per product |

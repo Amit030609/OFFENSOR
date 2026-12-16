@@ -154,3 +154,27 @@ quantifies demonstrated open+proven exposure and states that it persists until
 remediated — it never predicts a breach. Forecast records are immutable.
 Consequences: Real predictive value with no overclaiming; the honesty cannot be
 styled away because it is encoded in the data shapes and stored records.
+
+## ADR-0013 — A single unified console; every surface is data-backed and honest
+**2026-12-16 · Accepted**
+Context: The platform needed one coherent, premium operator experience across
+Proof, Engine, Arena and Forecast rather than per-product one-off UIs, and the
+UI had to connect to the real backend with no fabricated metrics, dead buttons
+or fake responses.
+Decision: `apps/console` is a dependency-free React 18 + Vite app that presents
+all shipped products behind one application shell — obsidian top bar, a product
+switcher, a contextual left sidebar, org/user chips and a skip link — built
+only on `@offensor/design-system` tokens and `ofs-*` primitives (no new colour
+or font invention). A single typed API client (`src/api.ts`) is the only path
+to data; every screen renders real server responses through the `/api` gateway
+(auth → RBAC/ABAC → tenant isolation → audit). Forthcoming products (Compliance
+Hub, Trust Centre, Elite, Partners) appear in the switcher as explicitly
+disabled "coming soon" entries so the portfolio is complete and honest.
+Visualisations are strictly data-backed: the score gauge, severity bars,
+sparklines and trend badges are computed from signed evidence and captured
+snapshots only, empty states give an actionable next step, and all sample data
+is clearly labelled "(Demo)". The gated Engine capability is surfaced as a
+`Gated` pipeline step, never as an executed action.
+Consequences: One world-class surface that is faithful to the backend and to
+the honesty constraints; nothing in the UI can overclaim because it only ever
+renders what the server computed and signed.

@@ -76,6 +76,20 @@ projection with its assumption and a disclaimer — never presented as fact.
 
 - Product guide, method and API: [`docs/FORECAST.md`](docs/FORECAST.md)
 
+## Unified console (M5 — shipped)
+
+One premium operator surface over every shipped product. `apps/console` presents
+Proof, Engine, Arena and Forecast behind a single application shell — product
+switcher, contextual nav, org/user chips — built entirely on the design-system
+tokens. Every screen is wired to the live `/api` gateway (auth → RBAC/ABAC →
+tenant isolation → audit); visualisations are strictly data-backed, actions call
+the real backend, sample data is labelled `(Demo)`, and the gated Engine
+capability is shown as a `Gated` step, never executed. Responsive and
+keyboard-accessible.
+
+- Console guide, screens and honesty guarantees: [`docs/CONSOLE.md`](docs/CONSOLE.md)
+- Visual review (desktop + mobile): [`screenshots/console/`](screenshots/console/)
+
 ## Safety model (non-negotiable)
 
 Offensor operates offensive capability **only** within explicit, signed
@@ -86,7 +100,7 @@ analysis, crypto inventory, controlled AI-agent evaluation in authorised
 environments). It does **not** implement autonomous exploitation, persistence,
 propagation, or any action against systems outside a signed scope. Live
 exploitation remains behind authorised-operator controls and validated external
-integrations. See [`docs/SECURITY.md`](docs/SECURITY.md).
+integrations. See [`OFFENSOR_SECURITY_MODEL.md`](OFFENSOR_SECURITY_MODEL.md).
 
 ## Repository layout
 
@@ -106,8 +120,9 @@ services/
   api/               HTTP gateway: /auth, /assets, /proof/*, /engine/*, /arena/*, /forecast
 apps/
   proof-web/         Offensor Proof customer console (React + Vite SPA)
+  console/           Unified platform console over Proof/Engine/Arena/Forecast
 docs/
-  PROOF|ENGINE|ARENA|FORECAST.md   per-product deep-dives
+  PROOF|ENGINE|ARENA|FORECAST|CONSOLE.md   per-product deep-dives
   DECISIONS.md       architecture decision records (ADRs)
   BACKLOG.md         detailed, line-item completion register
 ```
