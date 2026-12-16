@@ -339,3 +339,56 @@ inventory and subprocessor registry, and a one-click rendered deployment config.
 Consequences: Sovereignty requirements are governed, declared and rendered as
 deployable configuration, without overstating technical enforcement. 305 tests
 green (typecheck + build + full suite + desktop/mobile visual review).
+
+## ADR-0019 — Offensor Partners: portfolio visibility + customer-controlled delegation (M7)
+**2026-12-16 · Accepted**
+Context: Partners (MSSPs, resellers, advisories) need portfolio-level oversight
+of the customers they serve, but a partner must never silently inherit a
+customer's tenant data. The mandated model is **Partner Portfolio +
+Customer-Controlled Delegation**: a partner sees only consented portfolio
+summaries, and all findings/evidence/reports/inventories require an explicit,
+revocable, customer-granted delegation. Existing per-tenant RLS isolation must
+remain intact — no partner super-tenant, no RLS bypass.
+Decision:
+(1) **Two explicit relationships, both RLS-isolated to the two orgs.** Migration
+`0013_partners.sql` adds `partner_links` (partner_org_id, customer_org_id,
+status pending/active/revoked/rejected, portfolio_scopes jsonb) and
+`access_delegations` (customer_org_id, partner_org_id, nullable partner_user_id,
+product, nullable resource_id, actions jsonb, status, nullable expires_at). Both
+`ENABLE`+`FORCE` RLS with policy `USING (partner_org_id = app_current_org() OR
+customer_org_id = app_current_org())`, so each relationship row is visible only
+to the two orgs it concerns; no shared partner tenant exists.
+(2) **Customer-controlled state machine.** A partner *requests* a link (pending);
+only the customer may *approve* (active, choosing portfolio scopes), *reject* or
+*revoke*. Only the customer may *grant* or *revoke* a delegation, and only to a
+partner with an active link. Enforced in `@offensor/partners` and audited.
+(3) **No-bypass cross-tenant reads.** Every read of customer data for a partner
+runs inside `withTenant(customerOrgId)`, so Postgres RLS scopes it to that single
+authorised customer. The authorization gate (`authorizePartnerAccess`) runs
+first and requires (a) an active link, (b) no Sovereign boundary block, (c) a
+matching active, non-expired delegation (product/resource/user/action). There is
+no code path that reads across tenants without passing this gate.
+(4) **Portfolio is consent-scoped and withholds raw data.** `partnerPortfolio`
+returns only the categories the customer consented to (identity, status,
+products, deployment, posture summary, commercial) — aggregate counts only, never
+findings, evidence, signatures or keys. Partner evidence views strip
+signature/keyId/merkleRoot entirely.
+(5) **Sovereign boundary.** Customers on `air_gapped`/`self_hosted` residency are
+treated as separately-governed: portfolio detail is withheld and delegated data
+access is blocked even if a delegation exists.
+(6) **Anonymised benchmarking.** `portfolioBenchmark` aggregates only across
+posture-consented, non-separately-governed customers and withholds all output
+below a minimum cohort of 3 (anti-reidentification).
+(7) **RBAC.** `partners:*` for admin/owner; operator gets read/create/update but
+NOT manage; analyst/viewer read-only. Granting a delegation is a high-impact
+`manage` action, so only admin/owner can delegate.
+(8) **API/Console.** 14 `/partners/*` routes split partner-side (portfolio,
+customers, link request/withdraw, benchmark, delegations, delegated evidence)
+from customer-side (incoming links, approve/revoke/scopes, grant/revoke
+delegation, access history). Two console screens: a partner **Customer
+portfolio** and a customer **Partner access management** (approve with scope
+chooser, grant/revoke delegations, immutable cross-tenant access history).
+Consequences: Partners get real portfolio oversight with zero silent data
+inheritance; customers hold the controls; tenant isolation is preserved without
+any RLS bypass. 323 tests green (typecheck + build + full suite incl. 27 partners
+tests + desktop/mobile visual review).

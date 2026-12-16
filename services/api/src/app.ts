@@ -167,6 +167,24 @@ import {
   type DataClassification,
   type SubprocessorStatus,
 } from "@offensor/sovereign";
+import {
+  requestPartnerLink,
+  approvePartnerLink,
+  revokePartnerLink,
+  updatePortfolioScopes,
+  listPartnerCustomers,
+  listCustomerPartners,
+  grantDelegation,
+  revokeDelegation,
+  listDelegationsByCustomer,
+  listDelegationsForPartner,
+  partnerPortfolio,
+  accessCustomerEvidence,
+  portfolioBenchmark,
+  customerAccessHistory,
+  type PortfolioScope,
+  type DelegationAction,
+} from "@offensor/partners";
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
@@ -305,6 +323,10 @@ function labsResource(orgId: OrgId) {
 
 function sovereignResource(orgId: OrgId) {
   return { type: "sovereign" as const, attributes: { orgId } };
+}
+
+function partnersResource(orgId: OrgId) {
+  return { type: "partners" as const, attributes: { orgId } };
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -1739,6 +1761,211 @@ export function buildRouter(services: AppServices): Router {
       authorize(ctx.auth.subject, "read", sovereignResource(ctx.auth.orgId));
       const config = await renderDeploymentConfig(ctx.auth.tenant);
       return json(200, { config });
+    }),
+  });
+
+  // --- Partners (portfolio + customer-controlled delegation) --------------
+  // Cross-tenant access is gated INSIDE the service layer (link + delegation +
+  // Sovereign boundary) and audited in the customer tenant. RBAC here only
+  // governs who, within the caller's own org, may drive these flows.
+
+  // Partner-side: my portfolio of linked customers.
+  router.add({
+    method: "GET",
+    pattern: "/partners/portfolio",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", partnersResource(ctx.auth.orgId));
+      const portfolio = await partnerPortfolio({ ...ctx.auth.tenant, principal: ctx.auth.principal });
+      return json(200, { portfolio });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/partners/customers",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", partnersResource(ctx.auth.orgId));
+      const links = await listPartnerCustomers(ctx.auth.tenant);
+      return json(200, { links });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/partners/links",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", partnersResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const link = await requestPartnerLink({ ...ctx.auth.tenant, principal: ctx.auth.principal }, reqStr(b, "customerOrgId"));
+      return json(201, { link });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/partners/links/:id/revoke",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", partnersResource(ctx.auth.orgId));
+      const link = await revokePartnerLink({ ...ctx.auth.tenant, principal: ctx.auth.principal }, ctx.params.id!);
+      return json(200, { link });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/partners/benchmark",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", partnersResource(ctx.auth.orgId));
+      const benchmark = await portfolioBenchmark({ ...ctx.auth.tenant, principal: ctx.auth.principal });
+      return json(200, { benchmark });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/partners/delegations",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", partnersResource(ctx.auth.orgId));
+      const delegations = await listDelegationsForPartner(ctx.auth.tenant);
+      return json(200, { delegations });
+    }),
+  });
+
+  // Delegated read of a linked customer's evidence (gated + audited internally).
+  router.add({
+    method: "GET",
+    pattern: "/partners/customers/:orgId/evidence",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", partnersResource(ctx.auth.orgId));
+      const findingId = ctx.query.get("findingId");
+      const result = await accessCustomerEvidence(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        { customerOrgId: ctx.params.orgId!, ...(findingId ? { findingId } : {}) },
+      );
+      return json(200, { result });
+    }),
+  });
+
+  // Customer-side: partners linked to me, and my delegations / history.
+  router.add({
+    method: "GET",
+    pattern: "/partners/incoming",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", partnersResource(ctx.auth.orgId));
+      const links = await listCustomerPartners(ctx.auth.tenant);
+      return json(200, { links });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/partners/incoming/:id/approve",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", partnersResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const scopes = Array.isArray(b.portfolioScopes)
+        ? b.portfolioScopes.filter((s): s is PortfolioScope => typeof s === "string")
+        : undefined;
+      const link = await approvePartnerLink(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        scopes,
+      );
+      return json(200, { link });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/partners/incoming/:id/revoke",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", partnersResource(ctx.auth.orgId));
+      const link = await revokePartnerLink({ ...ctx.auth.tenant, principal: ctx.auth.principal }, ctx.params.id!);
+      return json(200, { link });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/partners/incoming/:id/scopes",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", partnersResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const scopes = Array.isArray(b.portfolioScopes)
+        ? b.portfolioScopes.filter((s): s is PortfolioScope => typeof s === "string")
+        : [];
+      const link = await updatePortfolioScopes({ ...ctx.auth.tenant, principal: ctx.auth.principal }, ctx.params.id!, scopes);
+      return json(200, { link });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/partners/granted",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", partnersResource(ctx.auth.orgId));
+      const delegations = await listDelegationsByCustomer(ctx.auth.tenant);
+      return json(200, { delegations });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/partners/granted",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      // Granting cross-tenant data access is a high-impact action: require manage.
+      authorize(ctx.auth.subject, "manage", partnersResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const actions = Array.isArray(b.actions)
+        ? b.actions.filter((a): a is DelegationAction => typeof a === "string")
+        : undefined;
+      const delegation = await grantDelegation(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          partnerOrgId: reqStr(b, "partnerOrgId"),
+          product: reqStr(b, "product"),
+          ...(typeof b.partnerUserId === "string" ? { partnerUserId: b.partnerUserId } : {}),
+          ...(typeof b.resourceId === "string" ? { resourceId: b.resourceId } : {}),
+          ...(actions ? { actions } : {}),
+          ...(typeof b.expiresAt === "string" ? { expiresAt: b.expiresAt } : {}),
+        },
+      );
+      return json(201, { delegation });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/partners/granted/:id/revoke",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", partnersResource(ctx.auth.orgId));
+      const delegation = await revokeDelegation({ ...ctx.auth.tenant, principal: ctx.auth.principal }, ctx.params.id!);
+      return json(200, { delegation });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/partners/access-history",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", partnersResource(ctx.auth.orgId));
+      const history = await customerAccessHistory(ctx.auth.tenant);
+      return json(200, { history });
     }),
   });
 

@@ -316,6 +316,31 @@ importers:
         specifier: ^3.0.5
         version: 3.2.7(@types/node@22.20.8)
 
+  packages/partners:
+    dependencies:
+      '@offensor/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@offensor/data':
+        specifier: workspace:*
+        version: link:../data
+      '@offensor/platform-core':
+        specifier: workspace:*
+        version: link:../platform-core
+      '@offensor/proof':
+        specifier: workspace:*
+        version: link:../proof
+      '@offensor/sovereign':
+        specifier: workspace:*
+        version: link:../sovereign
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.7
+        version: 22.20.8
+      vitest:
+        specifier: ^3.0.5
+        version: 3.2.7(@types/node@22.20.8)
+
   packages/platform-core:
     devDependencies:
       '@types/node':
@@ -426,6 +451,9 @@ importers:
       '@offensor/labs':
         specifier: workspace:*
         version: link:../../packages/labs
+      '@offensor/partners':
+        specifier: workspace:*
+        version: link:../../packages/partners
       '@offensor/platform-core':
         specifier: workspace:*
         version: link:../../packages/platform-core

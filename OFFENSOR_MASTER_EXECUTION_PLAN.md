@@ -45,7 +45,7 @@ crypto on Node built-ins. **233 automated tests green** at the time of writing
 | 7 | **Labs** | `@offensor/labs` | `/labs/*` | `apps/console` | ✅ backend+API+tests (6+3) + console UI |
 | 8 | **Trust Centre** | `@offensor/trust` | `/trust/*` | `apps/console` | ✅ backend+API+tests (7+API) + console UI |
 | 9 | **Compliance Hub** | `@offensor/compliance` | `/compliance/*` | `apps/console` | ✅ backend+API+tests (12+API) + console UI |
-| 10 | **Partners** | — | — | — | ⬜ not started (org model exists) |
+| 10 | **Partners** | `@offensor/partners` | `/partners/*` | `apps/console` | ✅ backend+API+tests (19+8) + console UI (portfolio + customer-controlled delegation; no RLS bypass) |
 
 ### Security domains (assessment coverage, via Engine safe modules)
 Web & API ✅ · Identity & Cloud ✅ · AI Agents ✅ (scope-gated) · Quantum
@@ -84,7 +84,7 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 | Compliance Hub → Proof | adoptions + control ownership overlay the evidence→control coverage Proof computes; immutable assessments ✅ |
 | Trust Centre → Engine | Trust Centre reads Engine authorisation scopes (single source of truth) for its authorisations surface ✅ |
 | Trust Centre → Proof | assurance documents snapshot the Offensor Score, evidence totals and framework coverage ✅ |
-| Partners → all | partner org → customer tenants, portfolio roll-ups (org model exists; partner layer pending) ⬜ |
+| Partners → all | partner org → explicitly-linked customer tenants; consent-scoped portfolio roll-ups and customer-granted, revocable delegations for tenant data; every cross-tenant read runs inside the customer's RLS context (no super-tenant, no bypass) ✅ |
 | Elite → Engine/Proof | engagements link authorised scopes; overview rolls up runs→findings; deliverables reference evidence ✅ |
 | Labs → Engine/Proof | advisories keyed to Engine assessment domains; may cite the org's own signed Proof evidence ✅ |
 | Sovereign → platform | governs residency/deployment declarations, flags out-of-region subprocessors, renders a deployment config artifact (honest: declared/attested, not enforced here) ✅ |
@@ -97,7 +97,7 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 - ~~No unified **web console**~~ — ✅ resolved in M5: `apps/console` is one shell over Proof/Engine/Arena/Forecast, wired to the live API.
 - No **public website**, **sign-up/onboarding** UI, or account/subscription administration UI. _(M8)_
 - Compliance Hub (`@offensor/compliance`) and Trust Centre (`@offensor/trust`): ✅ delivered (M6).
-- Elite (`@offensor/elite`), Labs (`@offensor/labs`) and Sovereign (`@offensor/sovereign`): ✅ delivered (M7). Partners: no domain package yet. _(M7 continuing)_
+- Elite (`@offensor/elite`), Labs (`@offensor/labs`), Sovereign (`@offensor/sovereign`) and Partners (`@offensor/partners`): ✅ delivered (M7 complete — all four products backend+API+console+tests).
 - No notification subsystem; no integration/connector framework (boundaries only). _(M8)_
 
 ### UI/UX gaps
@@ -128,7 +128,7 @@ the four shipped backends.
 | **M0–M4** | Foundations, Proof, Engine, Arena, Forecast | ✅ done: backend+API+tests; Proof has a console |
 | **M5 — Unified Console (UI transformation)** | `apps/console`: shared shell (product switcher, contextual nav, org/user chips, skip link, auth gate), design-system-only styling, real data-connected screens for Proof/Engine/Arena/Forecast, empty/loading/error states, responsive + a11y | ✅ done: premium shell + real workflows per shipped product wired to the live `/api` gateway, browser-reviewed at desktop+mobile (22 screenshots), 11 component/session smoke tests, typecheck+build green. Deferred to M8: global search, command palette, notifications centre, org *switcher* (single-org login works today) |
 | **M6 — Compliance Hub + Trust Centre** | `@offensor/compliance` (assessments, control ownership, gap analysis, evidence mapping over Proof) + `@offensor/trust` (authorisation scopes surface, consent, risk acceptance, assurance docs) + API + console UIs | backend+API+tests; console workflows; frameworks sourced & versioned, not invented |
-| **M7 — Elite, Sovereign, Labs, Partners** | engagement mgmt; sovereign deployment config/architecture; research library; partner multi-tenant/white-label + portfolio | backend+API+tests + console UIs; Sovereign delivered as architecture + config where infra is unavailable |
+| **M7 — Elite, Sovereign, Labs, Partners** | engagement mgmt; sovereign deployment config/architecture; research library; partner portfolio + customer-controlled delegation | ✅ done: all four products shipped backend+API+console+tests. Partners uses a portfolio + customer-controlled delegation model — consent-scoped visibility, revocable per-tenant delegations, every cross-tenant read inside the customer's RLS context (no super-tenant/bypass; ADR-0019). Sovereign delivered as governance + rendered config where infra is unavailable |
 | **M8 — Unified experience & commercial readiness** | onboarding journey, account/subscription admin, entitlements, public website, notifications, reporting/exports, observability, CI/CD, deployment guide, performance baselines | end-to-end customer journey tested; commercial-readiness checklist per product |
 
 Each milestone follows the execution method in §11 of the founder directive:

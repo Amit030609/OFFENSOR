@@ -30,6 +30,7 @@ const { upsertTrustProfile, acceptRisk, generateAssuranceDoc } = await import(d(
 const { createEngagement, advanceEngagement, addMilestone, setMilestoneStatus, addDeliverable } = await import(d("packages/elite/dist/index.js"));
 const { createAdvisory, setAdvisoryStatus } = await import(d("packages/labs/dist/index.js"));
 const { upsertResidencyProfile, addProcessingRecord, addSubprocessor } = await import(d("packages/sovereign/dist/index.js"));
+const { requestPartnerLink, approvePartnerLink, grantDelegation } = await import(d("packages/partners/dist/index.js"));
 
 const DEMO = {
   orgName: "Meridian Financial (Demo)",
@@ -37,6 +38,14 @@ const DEMO = {
   email: "security.lead@meridian-demo.offensor.com",
   displayName: "Meridian Security Lead (Demo)",
   password: "proof-demo-password-2026",
+};
+
+const PARTNER = {
+  orgName: "Aegis Managed Security (Demo)",
+  orgSlug: "aegis-mssp-demo",
+  email: "partner.lead@aegis-mssp-demo.offensor.com",
+  displayName: "Aegis Partner Lead (Demo)",
+  password: "partner-demo-password-2026",
 };
 
 /** Deterministic, realistic-looking artefact hash from a label. */
@@ -60,8 +69,8 @@ async function wipeExisting() {
     const appendOnly = rows.map((r) => r.tbl);
     for (const t of appendOnly) await db.query(`ALTER TABLE ${t} DISABLE TRIGGER USER`);
     try {
-      await db.query(`DELETE FROM organizations WHERE slug = $1`, [DEMO.orgSlug]);
-      await db.query(`DELETE FROM users WHERE email = $1`, [DEMO.email]);
+      await db.query(`DELETE FROM organizations WHERE slug = ANY($1)`, [[DEMO.orgSlug, PARTNER.orgSlug]]);
+      await db.query(`DELETE FROM users WHERE email = ANY($1)`, [[DEMO.email, PARTNER.email]]);
     } finally {
       for (const t of appendOnly) await db.query(`ALTER TABLE ${t} ENABLE TRIGGER USER`);
     }
@@ -382,9 +391,36 @@ async function main() {
   await addSubprocessor(pctx, { name: "Global Status/Monitoring", purpose: "Uptime monitoring", region: "us" }); // intentionally out-of-region to demo the posture flag
   console.log("[seed]   residency eu-west / dedicated_cloud / CMK; 3 processing records; 2 subprocessors (1 out-of-region)");
 
+  // ---- Partners: a managed-security partner with a customer-controlled link --
+  // The partner sees only consented portfolio categories; evidence access is
+  // confined to an explicit, revocable delegation the customer grants.
+  console.log("[seed] creating a managed-security partner + customer-controlled link…");
+  const partnerOrg = await createOrganization({ name: PARTNER.orgName, slug: PARTNER.orgSlug });
+  const pCtx = tenant(partnerOrg.id);
+  const partnerUser = await registerUser({ email: PARTNER.email, displayName: PARTNER.displayName, password: PARTNER.password });
+  await addMembership(pCtx, partnerUser.id, "admin");
+  const partnerPrincipal = { kind: "user", id: partnerUser.id, label: PARTNER.email };
+  const partnerCtx = { ...pCtx, principal: partnerPrincipal };
+
+  // Partner requests the link; customer (Meridian) approves with chosen scopes.
+  const link = await requestPartnerLink(partnerCtx, org.id);
+  const approved = await approvePartnerLink(pctx, link.id, ["identity", "status", "products", "deployment", "posture"]);
+  console.log(`[seed]   link ${approved.id} → ${approved.status}; shared: ${approved.portfolioScopes.join(", ")}`);
+
+  // Customer grants Aegis an explicit, read-only Proof delegation that expires.
+  const delegation = await grantDelegation(pctx, {
+    partnerOrgId: partnerOrg.id,
+    product: "proof",
+    actions: ["read", "export"],
+    expiresAt: new Date(now.getTime() + 90 * 86400_000).toISOString(),
+  });
+  console.log(`[seed]   delegation ${delegation.id} → proof:[${delegation.actions.join(",")}], expires in 90d`);
+
   console.log("\n[seed] done.");
-  console.log(`[seed]   org:   ${org.name}  (${org.id})`);
-  console.log(`[seed]   login: ${DEMO.email} / ${DEMO.password}`);
+  console.log(`[seed]   org:     ${org.name}  (${org.id})`);
+  console.log(`[seed]   login:   ${DEMO.email} / ${DEMO.password}`);
+  console.log(`[seed]   partner: ${partnerOrg.name}  (${partnerOrg.id})`);
+  console.log(`[seed]   login:   ${PARTNER.email} / ${PARTNER.password}`);
   await closeAllPools();
 }
 
