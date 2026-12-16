@@ -1,0 +1,164 @@
+# Offensor — Master Execution Plan
+
+_Last updated: 2026-12-16 · Canonical status source for the Offensor platform._
+
+This document is the single truthful record of what Offensor **is today**, what
+it **must become**, and the **prioritised, acceptance-gated roadmap** to get
+there. It is maintained alongside the code. Where a previous progress report and
+this document disagree, **this document and `docs/BACKLOG.md` win**.
+
+> **Honesty gate.** Nothing is marked complete here unless it is implemented,
+> integrated, tested (automated), and committed. Integration boundaries that
+> await external credentials are labelled *awaiting credentials*, never
+> *operational*. No fabricated data, metrics, certifications or test results.
+
+---
+
+## 1. Product inventory & current status (audited)
+
+The platform is a pnpm monorepo: `packages/*` (domains), `services/*` (gateway),
+`apps/*` (web). Postgres 16 with per-tenant Row-Level Security; dependency-free
+crypto on Node built-ins. **233 automated tests green** at the time of writing
+(`pnpm -r --workspace-concurrency=1 test`).
+
+### Shared foundations (M0) — ✅ complete, tested
+| Package | Role | Tests |
+| --- | --- | --- |
+| `platform-core` | ULID/typed ids, Result, error taxonomy, tenant context | 8 |
+| `data` | Postgres pool (app/owner), migrations, RLS tenant-db, repositories | 8 |
+| `iam` | password hashing, sessions, RBAC, ABAC, `authorize()` | 41 |
+| `assets` | shared asset model | (in assets) 6 |
+| `audit` | immutable audit log + event bus | 12 |
+| `evidence-schema` | `offensor.evidence/v1`: canonicalisation, SHA-256+Merkle, Ed25519, score | 54 |
+| `design-system` | brand tokens, fonts, logo, `ofs-*` primitives | 11 |
+| `services/api` | HTTP gateway: bearer→session→role→ABAC subject, audit/events | 34 (all products) |
+
+### Products
+| # | Product | Backend domain | API | UI | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **Engine** | `@offensor/engine` | `/engine/*` | — | ✅ backend+API+tests (23) |
+| 2 | **Arena** | `@offensor/arena` | `/arena/*` | — | ✅ backend+API+tests (10) |
+| 3 | **Forecast** | `@offensor/forecast` | `/forecast` | — | ✅ backend+API+tests (9) |
+| 4 | **Proof** | `@offensor/proof` | `/proof/*` | `apps/proof-web` | ✅ backend+API+tests (17+9) + console |
+| 5 | **Elite** | — | — | — | ⬜ not started |
+| 6 | **Sovereign** | — | — | — | ⬜ not started (architecture only) |
+| 7 | **Labs** | — | — | — | ⬜ not started |
+| 8 | **Trust Centre** | — | — | — | ⬜ not started |
+| 9 | **Compliance Hub** | partial (frameworks live in Proof) | `/proof/frameworks` | — | 🟡 foundations only |
+| 10 | **Partners** | — | — | — | ⬜ not started (org model exists) |
+
+### Security domains (assessment coverage, via Engine safe modules)
+Web & API ✅ · Identity & Cloud ✅ · AI Agents ✅ (scope-gated) · Quantum
+Exposure ✅ · Human Layer ✅ · OT & Critical Infrastructure ✅ — all as
+**read-only safe reference modules**; live exploitation is gated.
+
+---
+
+## 2. Architecture & dependencies
+
+```
+platform-core ─┬─> data ─┬─> iam ───────────────┐
+               │         ├─> assets             │
+               │         └─> audit              ├─> services/api ─> apps/* (web)
+evidence-schema ┴─> proof ─┬─> engine ──────────┤
+                           ├─> arena ───────────┤
+                           └─> forecast ────────┘   (forecast depends on arena+proof)
+```
+
+- **Proof** is the common *evidence* backbone; every product emits
+  `offensor.evidence/v1` records that Proof signs, stores and verifies.
+- **Engine** is the common *orchestration/execution* backbone.
+- **Arena** builds on Proof+Engine; **Forecast** builds on Arena+Proof.
+- All products share one identity, tenancy, RBAC/ABAC, asset, audit, event and
+  (soon) notification/integration model. See `OFFENSOR_ARCHITECTURE.md`.
+
+---
+
+## 3. Product-to-product integration requirements
+
+| From → To | Integration |
+| --- | --- |
+| Engine → Proof | each finding ingested as a signed evidence record (`source: engine`) ✅ |
+| Arena → Proof/Engine | snapshots score Proof evidence; campaigns group Engine runs ✅ |
+| Forecast → Arena/Proof | projections from snapshot history + current evidence ✅ |
+| Compliance Hub → Proof | control/framework mapping over evidence (frameworks live; hub UI/assessments pending) 🟡 |
+| Trust Centre → Engine | authorisation scopes & consent feed Engine run authorisation (scopes live in Engine; Trust Centre surface pending) 🟡 |
+| Partners → all | partner org → customer tenants, portfolio roll-ups (org model exists; partner layer pending) ⬜ |
+| Elite → Engine/Proof | engagement planning, deliverables over runs+evidence ⬜ |
+
+---
+
+## 4. Gap analysis
+
+### Engineering gaps
+- No unified **web console** — only a single Proof SPA; Engine/Arena/Forecast have no UI. **(highest priority per founder)**
+- No **public website**, **sign-up/onboarding** UI, or account/subscription administration UI.
+- Compliance Hub, Trust Centre, Elite, Sovereign, Labs, Partners: no domain packages yet.
+- No notification subsystem; no integration/connector framework (boundaries only).
+
+### UI/UX gaps
+- Current UI is a single product console; no shared application shell, global nav, product switcher, org switcher, global search, command palette, notifications.
+- No design-system coverage for tables, drawers, filters, modals, empty/error/loading states beyond Proof's bespoke components.
+- No data-visualisation layer (attack-surface maps, posture trends, coverage heatmaps) — must be backed by real data only.
+
+### Security & compliance gaps
+- Strong core (RLS FORCE, RBAC+ABAC, Ed25519, envelope-encrypted keys, audit). Pending: session signing key is ephemeral in dev (needs `OFFENSOR_SESSION_SIGNING_KEY` in prod), dependency/supply-chain scanning in CI, rate limiting at the gateway, structured logging/metrics.
+- No real compliance content library (frameworks are a small seeded catalogue; full libraries must be sourced & versioned, never invented).
+
+### Testing gaps
+- No frontend component tests, no browser E2E beyond the Proof journey, no accessibility/performance tests, no CI pipeline in-repo.
+
+### Deployment gaps
+- No containerisation, health checks, observability, migration automation in CI, or deployment/rollback docs beyond this plan set.
+
+---
+
+## 5. Prioritised roadmap (acceptance-gated)
+
+Order adjusted from the founder's suggested order to respect dependencies and to
+front-load the UI transformation that unlocks end-to-end customer value across
+the four shipped backends.
+
+| Milestone | Scope | Acceptance (summary) |
+| --- | --- | --- |
+| **M0–M4** | Foundations, Proof, Engine, Arena, Forecast | ✅ done: backend+API+tests; Proof has a console |
+| **M5 — Unified Console (UI transformation)** | `apps/console`: shared shell (global nav, product switcher, org switcher, search, notifications, auth), next-gen design system coverage, real data-connected screens for Proof/Engine/Arena/Forecast, empty/loading/error states, responsive + a11y | shell + ≥1 real workflow per shipped product, wired to live API, browser-reviewed with screenshots, component/E2E smoke tests |
+| **M6 — Compliance Hub + Trust Centre** | `@offensor/compliance` (assessments, control ownership, gap analysis, evidence mapping over Proof) + `@offensor/trust` (authorisation scopes surface, consent, risk acceptance, assurance docs) + API + console UIs | backend+API+tests; console workflows; frameworks sourced & versioned, not invented |
+| **M7 — Elite, Sovereign, Labs, Partners** | engagement mgmt; sovereign deployment config/architecture; research library; partner multi-tenant/white-label + portfolio | backend+API+tests + console UIs; Sovereign delivered as architecture + config where infra is unavailable |
+| **M8 — Unified experience & commercial readiness** | onboarding journey, account/subscription admin, entitlements, public website, notifications, reporting/exports, observability, CI/CD, deployment guide, performance baselines | end-to-end customer journey tested; commercial-readiness checklist per product |
+
+Each milestone follows the execution method in §11 of the founder directive:
+inspect → scope → backend → DB → API → UI → integrate → test → security review →
+visual review → docs → commit/push → truthful report → next.
+
+---
+
+## 6. Acceptance criteria per product (abridged)
+
+Full criteria tracked per milestone in `docs/BACKLOG.md`. Universal gate: real
+frontend→API→authz→logic→DB→audit→response→UI chain; no dead buttons; no fake
+data; RBAC+ABAC enforced and tested; tenant isolation tested; empty/loading/error
+states; docs accurate; known limits disclosed; committed & pushed.
+
+---
+
+## 7. Deployment & commercial readiness
+
+Tracked in `OFFENSOR_DEPLOYMENT_GUIDE.md` and `OFFENSOR_COMMERCIAL_READINESS.md`.
+Both start from the honest current state (no live deployment; integration
+boundaries await credentials) and define what must exist for trial, paid,
+enterprise, partner and sovereign tiers.
+
+---
+
+## 8. Companion documents
+
+- `OFFENSOR_PRODUCT_CATALOG.md` — every product, purpose, status, responsibilities.
+- `OFFENSOR_ARCHITECTURE.md` — system design, shared models, data flow, security architecture.
+- `OFFENSOR_DESIGN_SYSTEM.md` — brand, tokens, components, the UI transformation spec.
+- `OFFENSOR_CUSTOMER_JOURNEY.md` — discovery → onboarding → first value → ongoing use.
+- `OFFENSOR_SECURITY_MODEL.md` — tenancy, authz, crypto, safety kernel, threat model.
+- `OFFENSOR_TEST_STRATEGY.md` — the test pyramid, journeys, fixtures, gates.
+- `OFFENSOR_DEPLOYMENT_GUIDE.md` — environments, config, migrations, observability.
+- `OFFENSOR_COMMERCIAL_READINESS.md` — tiers, entitlements, checklists.
+- `docs/*` — per-product deep-dives (PROOF, ENGINE, ARENA, FORECAST, …) and ADRs.
