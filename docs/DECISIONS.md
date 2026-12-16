@@ -178,3 +178,32 @@ is clearly labelled "(Demo)". The gated Engine capability is surfaced as a
 Consequences: One world-class surface that is faithful to the backend and to
 the honesty constraints; nothing in the UI can overclaim because it only ever
 renders what the server computed and signed.
+
+## ADR-0014 — Continuous integration, DB bootstrap, and PR-stack integration
+**2026-12-16 · Accepted**
+Context: The platform needed repository CI (not just local test runs) and a
+safe, documented procedure for integrating the six stacked PRs (#1–#6) into
+`main` without rewriting shared history.
+Decision:
+(1) **CI** — `.github/workflows/ci.yml` runs on every push to `main` and every
+pull request: `pnpm install --frozen-lockfile`, lint (informational until a
+formal ESLint config lands), `typecheck`, `build`, and the full
+`pnpm -r test` gate against an ephemeral **Postgres 16** service, so the
+tenant-isolation / RLS / API tests run in CI exactly as locally. CI DB
+credentials are throwaway and local to the runner.
+(2) **DB bootstrap** — `scripts/db/bootstrap.sql` idempotently provisions the
+two non-superuser, non-BYPASSRLS roles (`offensor_owner`, `offensor_app`) and
+the two databases; migrations grant table privileges to `offensor_app`. The
+same script serves local dev and CI.
+(3) **Integration** — the stack is strictly linear (`main` is an ancestor of
+every branch up to `claude/m5-console`). PRs are merged in dependency order
+(#1→#6), each PR's base retargeted to `main` as its predecessor lands, via the
+REST API; branches are not deleted until integration is verified and shared
+history is never rewritten. The fully-integrated tree was validated locally
+(244 tests, typecheck, build all green) and by CI on PR #6, which exercises the
+whole monorepo at the final state. Retroactively attaching CI checks to the
+already-open PRs #1–#5 would require rewriting their shared history, which this
+ADR forbids; those changes are covered by the PR-#6 and post-merge `main` CI
+runs instead.
+Consequences: Repository-level CI validates every future change; the stack
+integrates deterministically; no shared history is rewritten.

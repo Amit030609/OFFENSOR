@@ -162,3 +162,45 @@ enterprise, partner and sovereign tiers.
 - `OFFENSOR_DEPLOYMENT_GUIDE.md` — environments, config, migrations, observability.
 - `OFFENSOR_COMMERCIAL_READINESS.md` — tiers, entitlements, checklists.
 - `docs/*` — per-product deep-dives (PROOF, ENGINE, ARENA, FORECAST, …) and ADRs.
+
+---
+
+## Repository audit — 2026-12-16 (definitive directive)
+
+Verified against the live repository, not prior reports:
+
+- **Branches:** `main` (holds M0 foundations), `claude/verify-access` (the repo's
+  current default branch), and the linear feature stack
+  `claude/m1-proof → m2-engine → m3-arena → m4-forecast → m5-master-plan → m5-console`.
+- **PRs #1–#6:** all open, `mergeable=true`, `mergeable_state=clean`. Bases/heads
+  confirmed correct and stacked. `main` is an ancestor of every branch up to
+  `claude/m5-console` (strictly linear — integration cannot conflict).
+- **Integrated tip (`claude/m5-console`) validated locally:** `pnpm -r typecheck`,
+  `pnpm -r build`, and `pnpm -r test` (**244 tests**) all green against a real
+  Postgres with RLS. No secrets are committed (`.env` is gitignored and absent
+  from every tracked tree).
+- **CI established:** `.github/workflows/ci.yml` + `scripts/db/bootstrap.sql`
+  (ADR-0014). CI runs the full gate against an ephemeral Postgres 16.
+- **Milestone truth:** M0–M5 are implemented, tested and (as of this directive)
+  being integrated into `main` in order. M6–M8 are **not yet implemented**; they
+  are the remaining roadmap below. No product beyond Proof/Engine/Arena/Forecast
+  has a backend yet; Compliance Hub exists only as framework tables inside Proof.
+
+### Default branch
+The repository's default branch is `claude/verify-access`; all planning docs and
+the PR stack treat `main` as the integration trunk. Switching the default to
+`main` is **recommended and documented here** but deferred to an explicit
+go-ahead, because it is a repository-wide setting that also affects how fresh
+cloud sessions check the project out.
+
+### Acceptance criteria (M6–M8)
+- **M6:** Compliance Hub + Trust Centre — backend packages + migrations (RLS) +
+  API (RBAC/ABAC) + console UIs + tests; genuine integration with Engine/Proof
+  (finding → evidence → control mapping → governance), not diagrams.
+- **M7:** Elite, Sovereign, Labs, Partners — each with real backend + API + UI +
+  tests, integrated with shared identity/assets/evidence/audit; Sovereign as
+  architecture + configuration where infrastructure is unavailable.
+- **M8:** public website, self-service onboarding, global search/command
+  palette/notifications, org/user admin, entitlements, reporting, observability,
+  deployment automation, commercial-readiness documentation — all customer
+  journeys tested end to end.
