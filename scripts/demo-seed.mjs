@@ -28,6 +28,7 @@ const { generateForecast } = await import(d("packages/forecast/dist/index.js"));
 const { adoptFramework, assignControlOwner, captureAssessment } = await import(d("packages/compliance/dist/index.js"));
 const { upsertTrustProfile, acceptRisk, generateAssuranceDoc } = await import(d("packages/trust/dist/index.js"));
 const { createEngagement, advanceEngagement, addMilestone, setMilestoneStatus, addDeliverable } = await import(d("packages/elite/dist/index.js"));
+const { createAdvisory, setAdvisoryStatus } = await import(d("packages/labs/dist/index.js"));
 
 const DEMO = {
   orgName: "Meridian Financial (Demo)",
@@ -183,7 +184,7 @@ async function main() {
   });
   await addRetest(pctx, "MRD-007", { passed: false, notes: "First retest: input still reflected into the query." });
   await addRetest(pctx, "MRD-007", { passed: true, notes: "Second retest: parameterised query confirmed; no injection." });
-  await ingestEvidence(pctx, {
+  const sqliEvidence = await ingestEvidence(pctx, {
     source: "arena",
     assetId: assets.banking.id,
     classification: "confidential",
@@ -299,6 +300,69 @@ async function main() {
     summary: "Evidence-backed findings from the authorised assessment run.",
   });
   console.log(`[seed]   engagement ${engagement.id} → active, 3 milestones, 2 deliverables`);
+
+  // ---- Labs: research & advisory library ------------------------------------
+  console.log("[seed] publishing Labs advisories…");
+  const advThreat = await createAdvisory(pctx, {
+    title: "Credential-stuffing & password-spray against the Meridian IdP",
+    category: "threat_intel",
+    severity: "high",
+    domains: ["identity_cloud", "human_layer"],
+    summary: "Elevated automated sign-in attempts observed against the SSO tenant over the last 30 days.",
+    body: [
+      "Observation",
+      "-----------",
+      "Authentication telemetry shows a sustained rise in failed sign-ins from distributed",
+      "residential IP space, consistent with credential-stuffing tooling. No successful",
+      "compromise has been confirmed.",
+      "",
+      "Recommended actions",
+      "-------------------",
+      "1. Enforce phishing-resistant MFA for all privileged roles.",
+      "2. Enable sign-in risk policies and rate-limit the IdP token endpoint.",
+      "3. Monitor for impossible-travel and atypical-location sign-ins.",
+    ].join("\n"),
+    references: [
+      { title: "OWASP — Credential stuffing prevention", url: "https://cheatsheetseries.owasp.org/cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.html" },
+    ],
+    tags: ["identity", "sso", "mfa"],
+  });
+  await setAdvisoryStatus(pctx, advThreat.id, "published");
+
+  const advDetection = await createAdvisory(pctx, {
+    title: "Detection: SQL injection in invoice export (grounded in MRD-007 evidence)",
+    category: "detection",
+    severity: "high",
+    domains: ["web_api"],
+    summary: "Detection guidance for the SQLi class remediated under finding MRD-007, linked to its signed evidence.",
+    body: [
+      "Context",
+      "-------",
+      "This advisory is grounded in the organisation's own signed evidence for finding",
+      "MRD-007 (SQL injection in the invoice export endpoint), which was proven and",
+      "subsequently remediated and retested. Use the linked evidence to validate the",
+      "detection logic against a confirmed true positive.",
+      "",
+      "Suggested detection",
+      "-------------------",
+      "Alert on database errors (SQLSTATE 42xxx) correlated with the /invoices/export",
+      "route, and on anomalous query-shape changes from the application service account.",
+    ].join("\n"),
+    evidenceIds: [sqliEvidence.id],
+    tags: ["web", "sqli", "detection"],
+  });
+  await setAdvisoryStatus(pctx, advDetection.id, "published");
+
+  await createAdvisory(pctx, {
+    title: "Playbook: emergency stop & containment for an authorised assessment",
+    category: "playbook",
+    severity: "medium",
+    domains: ["web_api", "ot_ics"],
+    summary: "Step-by-step containment and emergency-stop procedure referenced by Elite rules-of-engagement.",
+    tags: ["ir", "playbook", "roe"],
+  });
+
+  console.log(`[seed]   3 advisories (2 published, 1 draft); detection advisory linked to evidence ${sqliEvidence.id}`);
 
   console.log("\n[seed] done.");
   console.log(`[seed]   org:   ${org.name}  (${org.id})`);

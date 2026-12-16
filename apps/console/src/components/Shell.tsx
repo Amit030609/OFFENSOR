@@ -53,6 +53,10 @@ export const PRODUCTS: ProductDef[] = [
     key: "elite", label: "Elite", to: "#/elite/engagements", available: true,
     nav: [{ to: "#/elite/engagements", label: "Engagements", icon: "◆" }],
   },
+  {
+    key: "labs", label: "Labs", to: "#/labs/advisories", available: true,
+    nav: [{ to: "#/labs/advisories", label: "Advisory library", icon: "✦" }],
+  },
   { key: "partners", label: "Partners", to: "#/soon/partners", available: false, nav: [] },
 ];
 

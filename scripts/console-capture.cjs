@@ -92,6 +92,15 @@ async function run(device, suffix, size) {
     return j.engagements && j.engagements[0] ? j.engagements[0].id : null;
   });
   if (engId) await shoot(page, `#/elite/engagements/${engId}`, `15-elite-engagement-detail-${suffix}.png`);
+  await shoot(page, "#/labs/advisories", `16-labs-advisories-${suffix}.png`);
+  const advId = await page.evaluate(async () => {
+    const s = JSON.parse(localStorage.getItem("offensor.console.session") || "null");
+    if (!s) return null;
+    const r = await fetch("/api/labs/advisories", { headers: { authorization: `Bearer ${s.token}` } });
+    const j = await r.json();
+    return j.advisories && j.advisories[0] ? j.advisories[0].id : null;
+  });
+  if (advId) await shoot(page, `#/labs/advisories/${advId}`, `17-labs-advisory-detail-${suffix}.png`);
 
   await browser.close();
 }
