@@ -271,3 +271,34 @@ and an engagement detail that shows the live Engine/Proof rollup and drives the
 lifecycle, milestones and deliverables. Every number is data-backed.
 Consequences: Expert-led delivery is coordinated over real authorised testing and
 signed evidence. 284 tests green (typecheck + build + full suite + visual review).
+
+## ADR-0017 — Offensor Labs: research & advisory library (M7)
+**2026-12-16 · Accepted**
+Context: Labs is the tenant knowledge layer — curated threat intelligence,
+detection content, response playbooks and research. It must be organised around
+the platform's own assessment domains and, where possible, grounded in the
+organisation's own signed evidence, without becoming a disconnected CMS.
+Decision:
+(1) **`@offensor/labs`** models an **advisory** — a library entry with a category
+(threat_intel / detection / playbook / research), a severity on the shared
+`@offensor/evidence-schema` scale, the Engine assessment domains it applies to,
+free-form summary/body, external references, optional linked Proof evidence IDs,
+tags, and a publish lifecycle (draft → published → archived, idempotent, stamping
+`published_at` once). `libraryStats` reports live counts by status and category.
+(2) **Grounded, not fabricated** — advisories may cite the org's own evidence by
+ID (surfaced in the console as links into Proof). The library invents no counts;
+stats and filters are derived from stored rows only.
+(3) **Storage** — migration `0011_labs.sql` adds the tenant table `lab_advisories`,
+`ENABLE`+`FORCE` RLS with per-tenant isolation. Mutable (edits/status transitions
+are audited); no append-only trigger, because library content iterates. The
+`references` column is quoted (`"references"`) as it is a reserved word.
+(4) **API/RBAC** — `/labs/*` routes behind `authorize()`; `labs:*` permissions per
+role (owner/admin full; operator read/create/update; analyst read/create; viewer
+read). Publishing/archiving requires `update`, so analysts can draft but not
+publish.
+(5) **Console** — Labs is now available: an advisory library (stat tiles, status/
+category/domain filters, create form) and an advisory detail that drives the
+publish lifecycle, shows domains/tags/references and links any grounded evidence.
+Consequences: Tenant research is organised around real assessment domains and
+grounded in signed evidence. 293 tests green (typecheck + build + full suite +
+desktop/mobile visual review).

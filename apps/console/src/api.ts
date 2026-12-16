@@ -181,6 +181,33 @@ export interface EngagementOverview {
   deliverables: { total: number; delivered: number; items: Deliverable[] };
 }
 
+// ---- Labs -----------------------------------------------------------------
+export type AdvisoryCategory = "threat_intel" | "detection" | "playbook" | "research";
+export type AdvisoryStatus = "draft" | "published" | "archived";
+export interface AdvisoryReference { title: string; url?: string }
+export interface Advisory {
+  id: string;
+  title: string;
+  category: AdvisoryCategory;
+  severity: Severity;
+  domains: string[];
+  summary?: string;
+  body?: string;
+  references: AdvisoryReference[];
+  evidenceIds: string[];
+  tags: string[];
+  status: AdvisoryStatus;
+  publishedAt?: string;
+  createdBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface LibraryStats {
+  total: number;
+  byStatus: Record<AdvisoryStatus, number>;
+  byCategory: Record<AdvisoryCategory, number>;
+}
+
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
     super(message);
@@ -284,4 +311,12 @@ export const api = {
   setMilestoneStatus: (id: string, status: MilestoneStatus) => request<{ milestone: Milestone }>("POST", `/elite/milestones/${id}/status`, { body: { status } }),
   addDeliverable: (id: string, body: { title: string; kind?: DeliverableKind; summary?: string; evidenceIds?: string[] }) => request<{ deliverable: Deliverable }>("POST", `/elite/engagements/${id}/deliverables`, { body }),
   setDeliverableStatus: (id: string, status: DeliverableStatus) => request<{ deliverable: Deliverable }>("POST", `/elite/deliverables/${id}/status`, { body: { status } }),
+
+  // labs
+  listAdvisories: (q = "") => request<{ advisories: Advisory[] }>("GET", `/labs/advisories${q}`),
+  labsStats: () => request<{ stats: LibraryStats }>("GET", "/labs/stats"),
+  getAdvisory: (id: string) => request<{ advisory: Advisory }>("GET", `/labs/advisories/${id}`),
+  createAdvisory: (body: { title: string; category?: AdvisoryCategory; severity?: Severity; domains?: string[]; summary?: string; body?: string; references?: AdvisoryReference[]; evidenceIds?: string[]; tags?: string[] }) => request<{ advisory: Advisory }>("POST", "/labs/advisories", { body }),
+  updateAdvisory: (id: string, body: { title?: string; category?: AdvisoryCategory; severity?: Severity; domains?: string[]; summary?: string; body?: string; references?: AdvisoryReference[]; evidenceIds?: string[]; tags?: string[] }) => request<{ advisory: Advisory }>("PATCH", `/labs/advisories/${id}`, { body }),
+  setAdvisoryStatus: (id: string, status: AdvisoryStatus) => request<{ advisory: Advisory }>("POST", `/labs/advisories/${id}/status`, { body: { status } }),
 };

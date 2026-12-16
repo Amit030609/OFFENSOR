@@ -33,7 +33,8 @@
     "@offensor/forecast": "workspace:*",
     "@offensor/compliance": "workspace:*",
     "@offensor/trust": "workspace:*",
-    "@offensor/elite": "workspace:*"
+    "@offensor/elite": "workspace:*",
+    "@offensor/labs": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",

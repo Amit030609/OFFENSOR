@@ -1,6 +1,6 @@
 # Offensor — Backlog (root status board)
 
-_Last updated: 2026-12-16 · **284 tests green** (typecheck + build + full suite + console visual review)._
+_Last updated: 2026-12-16 · **293 tests green** (typecheck + build + full suite + console visual review)._
 
 This is the top-line status board. The **detailed, line-item register** lives in
 [`docs/BACKLOG.md`](docs/BACKLOG.md); the strategy and roadmap live in
@@ -15,7 +15,7 @@ This is the top-line status board. The **detailed, line-item register** lives in
 | M4 — Offensor Forecast (tiers, projections, exposure; honest) | ✅ |
 | M5 — Unified web console (premium shell + data-connected product UIs) | ✅ |
 | M6 — Compliance Hub + Trust Centre (backend + API + console UI + tests) | ✅ |
-| M7 — Elite ✅ · Sovereign, Labs, Partners ⬜ (in progress) | 🟡 |
+| M7 — Elite ✅ · Labs ✅ · Sovereign, Partners ⬜ (in progress) | 🟡 |
 | M8 — Unified experience & commercial/production readiness | ⬜ |
 
 Branches/PRs: M1 `claude/m1-proof` (#1) · M2 `claude/m2-engine` (#2) · M3

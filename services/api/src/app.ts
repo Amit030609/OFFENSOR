@@ -140,6 +140,17 @@ import {
   type DeliverableKind,
   type DeliverableStatus,
 } from "@offensor/elite";
+import {
+  createAdvisory,
+  updateAdvisory,
+  setAdvisoryStatus,
+  listAdvisories,
+  getAdvisory,
+  libraryStats,
+  type AdvisoryCategory,
+  type AdvisoryStatus,
+  type AdvisoryReference,
+} from "@offensor/labs";
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
@@ -270,6 +281,10 @@ function trustResource(orgId: OrgId) {
 
 function eliteResource(orgId: OrgId) {
   return { type: "elite" as const, attributes: { orgId } };
+}
+
+function labsResource(orgId: OrgId) {
+  return { type: "labs" as const, attributes: { orgId } };
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -1437,6 +1452,115 @@ export function buildRouter(services: AppServices): Router {
         reqStr(b, "status") as DeliverableStatus,
       );
       return json(200, { deliverable });
+    }),
+  });
+
+  // --- Labs (research & advisory library) --------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/labs/advisories",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", labsResource(ctx.auth.orgId));
+      const status = ctx.query.get("status");
+      const category = ctx.query.get("category");
+      const domain = ctx.query.get("domain");
+      const advisories = await listAdvisories(ctx.auth.tenant, {
+        ...(status ? { status: status as AdvisoryStatus } : {}),
+        ...(category ? { category: category as AdvisoryCategory } : {}),
+        ...(domain ? { domain } : {}),
+      });
+      return json(200, { advisories });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/labs/stats",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", labsResource(ctx.auth.orgId));
+      const stats = await libraryStats(ctx.auth.tenant);
+      return json(200, { stats });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/labs/advisories/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", labsResource(ctx.auth.orgId));
+      const advisory = await getAdvisory(ctx.auth.tenant, ctx.params.id!);
+      if (!advisory) throw new NotFoundError("advisory not found");
+      return json(200, { advisory });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/labs/advisories",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", labsResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const advisory = await createAdvisory(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          title: reqStr(b, "title"),
+          ...(typeof b.category === "string" ? { category: b.category as AdvisoryCategory } : {}),
+          ...(typeof b.severity === "string" ? { severity: b.severity as Severity } : {}),
+          ...(Array.isArray(b.domains) ? { domains: b.domains.filter((s): s is string => typeof s === "string") } : {}),
+          ...(typeof b.summary === "string" ? { summary: b.summary } : {}),
+          ...(typeof b.body === "string" ? { body: b.body } : {}),
+          ...(Array.isArray(b.references) ? { references: b.references as AdvisoryReference[] } : {}),
+          ...(Array.isArray(b.evidenceIds) ? { evidenceIds: b.evidenceIds.filter((s): s is string => typeof s === "string") } : {}),
+          ...(Array.isArray(b.tags) ? { tags: b.tags.filter((s): s is string => typeof s === "string") } : {}),
+        },
+      );
+      return json(201, { advisory });
+    }),
+  });
+
+  router.add({
+    method: "PATCH",
+    pattern: "/labs/advisories/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", labsResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const advisory = await updateAdvisory(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        {
+          ...(typeof b.title === "string" ? { title: b.title } : {}),
+          ...(typeof b.category === "string" ? { category: b.category as AdvisoryCategory } : {}),
+          ...(typeof b.severity === "string" ? { severity: b.severity as Severity } : {}),
+          ...(Array.isArray(b.domains) ? { domains: b.domains.filter((s): s is string => typeof s === "string") } : {}),
+          ...(typeof b.summary === "string" ? { summary: b.summary } : {}),
+          ...(typeof b.body === "string" ? { body: b.body } : {}),
+          ...(Array.isArray(b.references) ? { references: b.references as AdvisoryReference[] } : {}),
+          ...(Array.isArray(b.evidenceIds) ? { evidenceIds: b.evidenceIds.filter((s): s is string => typeof s === "string") } : {}),
+          ...(Array.isArray(b.tags) ? { tags: b.tags.filter((s): s is string => typeof s === "string") } : {}),
+        },
+      );
+      return json(200, { advisory });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/labs/advisories/:id/status",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", labsResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const advisory = await setAdvisoryStatus(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        reqStr(b, "status") as AdvisoryStatus,
+      );
+      return json(200, { advisory });
     }),
   });
 

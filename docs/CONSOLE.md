@@ -2,7 +2,7 @@
 
 The single, premium operator surface for the Offensor platform. One application
 shell presents every shipped product — **Proof**, **Engine**, **Arena**,
-**Forecast**, **Compliance Hub**, **Trust Centre** and **Elite** — against the
+**Forecast**, **Compliance Hub**, **Trust Centre**, **Elite** and **Labs** — against the
 real backend, with forthcoming products shown as
 explicitly disabled "coming soon" entries so the portfolio is complete and
 honest.
@@ -40,6 +40,8 @@ honest.
 | `#/trust/centre` | Trust Centre | trust profile, authorisations (from Engine), immutable risk acceptances, assurance documents |
 | `#/elite/engagements` | Elite — engagements | create engagements, link authorised Engine scopes |
 | `#/elite/engagements/:id` | Engagement detail | live Engine/Proof rollup, lifecycle, milestones, deliverables |
+| `#/labs/advisories` | Labs — advisory library | stat tiles, status/category/domain filters, draft advisories |
+| `#/labs/advisories/:id` | Advisory detail | publish lifecycle, domains/tags/references, grounded evidence links |
 
 ## Honesty guarantees (enforced in the UI)
 
