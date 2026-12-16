@@ -7,7 +7,7 @@ cannot be genuinely stood up here is marked 🚧 Blocked, never Done.
 
 Status legend: ✅ Done · 🟡 In progress · ⬜ Not started · 🚧 Blocked (needs infra/creds)
 
-_Last updated: 2026-12-15 · whole monorepo gate: typecheck + build + **140 tests** green_
+_Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **177 tests** green (+ full Playwright customer-journey E2E)_
 
 ## M0 — Shared foundations
 | Item | Status | Notes |
@@ -30,22 +30,51 @@ _Last updated: 2026-12-15 · whole monorepo gate: typecheck + build + **140 test
 | Design system — brand tokens | ✅ | `@offensor/design-system`: real offensor.com palette (verbatim) + Geist, typed tokens ↔ CSS vars (consistency + WCAG contrast tested) |
 | Design system — primitives (buttons, tables, status) | ✅ | Pill buttons, cards, severity pills, tables, forms, obsidian app shell w/ real logo, responsive; rendered gallery verified |
 
-## M1 — Offensor Proof + Evidence Schema
+## M1 — Offensor Proof (complete product)
+
+### Evidence schema (`@offensor/evidence-schema`) — the open backbone
 | Item | Status | Notes |
 |---|---|---|
 | Canonical `offensor.evidence/v1` schema preserved | ✅ | Copied verbatim from offensor.com |
 | TypeScript types for a record | ✅ | `src/types.ts`, mirrors the JSON Schema |
-| JSON-Schema validation | ✅ | Ajv 2020 against the published schema; `validate.test.ts` |
-| Deterministic canonicalisation (JCS-style) | ✅ | `src/canonical.ts`; 8 tests inc. key-order + non-finite rejection |
-| SHA-256 evidence hashing | ✅ | Known-vector tested |
-| Merkle root build + verify | ✅ | v1 reference construction; 10 tests inc. order/kind/content sensitivity |
-| Ed25519 signing | ✅ | Node built-in crypto, zero third-party deps |
-| Ed25519 verification | ✅ | Round-trip + 8 tamper-detection vectors; reports all failing checks |
-| Key management + rotation (KeyRing) | ✅ | `src/keys.ts`, `off1:` fingerprints, PEM round-trip, rotation-aware trust store |
-| Offensor Score calculation | ✅ | Documented reference model `offensor.score/v1` (0–1000) with transparent components |
-| Control/framework mapping | 🟡 | Carried on records; framework **content** library is M2–M6 / Compliance Hub |
-| Evidence viewer / timeline UI | ⬜ | Needs design-system primitives first |
-| Evidence export + verification CLI | ⬜ | Core verify logic done; CLI wrapper pending |
+| JSON-Schema validation | ✅ | Ajv 2020 against the published schema |
+| Deterministic canonicalisation (JCS-style) | ✅ | `src/canonical.ts`; key-order + non-finite rejection |
+| SHA-256 evidence hashing + Merkle root | ✅ | v1 reference construction; order/kind/content sensitive |
+| Ed25519 signing + verification | ✅ | Node built-in crypto; round-trip + tamper vectors |
+| Key management + rotation (KeyRing) | ✅ | `off1:` fingerprints, PEM round-trip, rotation-aware trust store |
+| Offensor Score calculation | ✅ | Documented reference model `offensor.score/v1` (0–1000), transparent components |
+
+### Proof backend (`@offensor/proof`) — evidence made operational
+| Item | Status | Notes |
+|---|---|---|
+| Persistence (migration 0004, RLS) | ✅ | signed records + versions, keys, retests, exports, framework catalogue; all tenant tables ENABLE+FORCE RLS |
+| KMS — private-key envelope encryption | ✅ | AES-256-GCM under env master key; secrets table REVOKED from app role; control-plane only |
+| Signing-key lifecycle | ✅ | ensure / rotate (non-destructive) / revoke; one active key per tenant |
+| Evidence ingestion (validate→sign→persist) | ✅ | from engine/arena/elite/manual; version supersede; audit + event |
+| Repository: search / filter / classification | ✅ | full-text + severity/status/source/asset/classification, paged |
+| Lifecycle & version history | ✅ | current flag, supersedes chain, version list |
+| Verification (integrity + key trust) | ✅ | signature + Merkle tamper detection; revoked-key flagging reported separately |
+| Retest / remediation history | ✅ | append-only (DB trigger), auto-incrementing rounds |
+| Freshness / validity indicators | ✅ | documented fresh/aging/stale thresholds |
+| Framework / control mapping | ✅ | coverage per framework + unmapped-control surfacing |
+| Export + downloadable packages | ✅ | portable bundle (public keys only), bundle SHA-256, manifest |
+| Verification API + offline CLI | ✅ | `offensor-verify` verifies a package with no DB/secrets |
+| Full audit history & access controls | ✅ | every mutation audited; RBAC/ABAC enforced at the API |
+
+### Proof API (`@offensor/api`) & console (`@offensor/proof-web`)
+| Item | Status | Notes |
+|---|---|---|
+| `/proof/*` routes (auth→RBAC→ABAC→audit) | ✅ | overview, evidence, verify, versions, retests, score, frameworks, mapping, keys, exports; 9 E2E tests |
+| Overview dashboard | ✅ | Offensor Score gauge, severity distribution, freshness, status, key status |
+| Evidence repository | ✅ | search + filters, paged table |
+| Evidence detail & verification viewer | ✅ | live crypto verify banner, hashes, artefacts, attack path, controls, versions, retests, raw JSON |
+| Evidence timeline / version history | ✅ | per-finding versions + retest timeline |
+| Offensor Score visualisation | ✅ | donut gauge + transparent model explainer |
+| Framework/control mapping screen | ✅ | per-framework coverage + unmapped |
+| Export centre | ✅ | build & download verifiable packages |
+| Admin / key management | ✅ | rotate/revoke, public PEM only (403-aware) |
+| Demo data + E2E customer journey | ✅ | labelled Meridian demo tenant; Playwright login→verify→export journey; 10 screenshots in `docs/screenshots` |
+| Private keys never exposed to browser | ✅ | envelope-encrypted at rest; API returns public keys only |
 
 ## M2–M6 — Products & ecosystem
 | Item | Status | Notes |
@@ -65,7 +94,7 @@ _Last updated: 2026-12-15 · whole monorepo gate: typecheck + build + **140 test
 ## Blocked (needs infrastructure / credentials / authorisation)
 | Item | Needs |
 |---|---|
-| GitHub repository + push | 🚧 User to connect GitHub to Claude, then create `offensor-platform` |
+| GitHub repository + push | ✅ Resolved — Amit030609/OFFENSOR connected; M0 on `main`, M1 on `claude/m1-proof` |
 | Live deployment (any env) | 🚧 Hosting, domains, secrets management |
 | SSO with a real IdP | 🚧 IdP tenant + client credentials |
 | Jira / ServiceNow / Slack / SIEM connectors | 🚧 Customer credentials + endpoints |

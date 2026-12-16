@@ -1,0 +1,199 @@
+/**
+ * Offensor Proof — demonstration data seed.
+ *
+ * Creates a clearly-labelled sample tenant (Meridian Financial) with a demo
+ * admin user, a few assets, and a realistic spread of signed evidence across
+ * sources, severities, statuses, controls, versions and retests. Idempotent:
+ * re-running wipes and rebuilds the demo tenant only.
+ *
+ * ALL DATA HERE IS FICTIONAL DEMONSTRATION DATA. Run against the main DB:
+ *   node scripts/demo-seed.mjs
+ */
+
+import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const d = (p) => join(root, p);
+
+const { createOrganization, withAdmin, closeAllPools } = await import(d("packages/data/dist/index.js"));
+const { tenant } = await import(d("packages/platform-core/dist/index.js"));
+const { registerUser, addMembership } = await import(d("packages/iam/dist/index.js"));
+const { createAsset } = await import(d("packages/assets/dist/index.js"));
+const { ingestEvidence, addRetest } = await import(d("packages/proof/dist/index.js"));
+
+const DEMO = {
+  orgName: "Meridian Financial (Demo)",
+  orgSlug: "meridian-demo",
+  email: "security.lead@meridian-demo.offensor.com",
+  displayName: "Meridian Security Lead (Demo)",
+  password: "proof-demo-password-2026",
+};
+
+/** Deterministic, realistic-looking artefact hash from a label. */
+const h = (label) => createHash("sha256").update(`demo:${label}`).digest("hex");
+
+function ev(kinds) {
+  return kinds.map((k) => ({ kind: k, sha256: h(k + Math.random()) }));
+}
+
+async function wipeExisting() {
+  await withAdmin(async (db) => {
+    // audit_log and retest_history are append-only (deny_mutation trigger), which
+    // otherwise blocks the ON DELETE CASCADE. Disable those triggers just for this
+    // administrative wipe of demo data, then restore them.
+    await db.query(`ALTER TABLE audit_log DISABLE TRIGGER USER`);
+    await db.query(`ALTER TABLE retest_history DISABLE TRIGGER USER`);
+    try {
+      await db.query(`DELETE FROM organizations WHERE slug = $1`, [DEMO.orgSlug]);
+      await db.query(`DELETE FROM users WHERE email = $1`, [DEMO.email]);
+    } finally {
+      await db.query(`ALTER TABLE audit_log ENABLE TRIGGER USER`);
+      await db.query(`ALTER TABLE retest_history ENABLE TRIGGER USER`);
+    }
+  });
+}
+
+async function main() {
+  console.log("[seed] wiping any previous demo tenant…");
+  await wipeExisting();
+
+  console.log("[seed] creating organisation + admin user…");
+  const org = await createOrganization({ name: DEMO.orgName, slug: DEMO.orgSlug });
+  const ctx = tenant(org.id);
+  const user = await registerUser({ email: DEMO.email, displayName: DEMO.displayName, password: DEMO.password });
+  await addMembership(ctx, user.id, "admin");
+  const principal = { kind: "user", id: user.id, label: DEMO.email };
+  const pctx = { ...ctx, principal };
+
+  console.log("[seed] creating assets…");
+  const assets = {};
+  const assetDefs = [
+    ["banking", { kind: "web_app", name: "Meridian Online Banking (Demo)", identifier: "https://banking.meridian-demo.example", classification: "confidential" }],
+    ["payments", { kind: "api", name: "Payments API (Demo)", identifier: "https://api.meridian-demo.example", classification: "restricted" }],
+    ["aws", { kind: "cloud_account", name: "AWS Production (Demo)", identifier: "arn:aws:iam::900000000001:root", classification: "restricted" }],
+    ["okta", { kind: "identity", name: "Okta Tenant (Demo)", identifier: "meridian-demo.okta.example", classification: "confidential" }],
+    ["copilot", { kind: "ai_agent", name: "Support Copilot (Demo)", identifier: "agent://support-copilot", classification: "internal" }],
+  ];
+  for (const [key, def] of assetDefs) {
+    assets[key] = await createAsset(ctx, def);
+  }
+
+  const RUN = "demo-run-2026Q4";
+  // Each finding: [source, record, assetKey, classification]
+  const findings = [
+    ["arena", {
+      id: "MRD-001", asset: "https://api.meridian-demo.example",
+      finding: "Authentication bypass via JWT 'none' algorithm on Payments API",
+      severity: "critical", status: "open", proven: true, issued: RUN,
+      evidence: ev(["request", "response", "screenshot"]),
+      steps: [
+        { n: 1, action: "Requested a token and observed RS256 header" },
+        { n: 2, action: "Re-signed the token with alg=none and empty signature" },
+        { n: 3, action: "Called POST /transfers with the forged token and received 200 OK" },
+      ],
+      controls: [{ framework: "iso27001", ref: "A.8.3" }, { framework: "soc2", ref: "CC6.1" }, { framework: "pcidss", ref: "6.2" }],
+    }, "payments", "restricted"],
+
+    ["arena", {
+      id: "MRD-002", asset: "https://banking.meridian-demo.example",
+      finding: "Reflected XSS in Online Banking transaction search",
+      severity: "high", status: "fixed", proven: true, issued: `${RUN}-retest`,
+      evidence: ev(["request", "response"]),
+      retest: { passed: true, rounds: 1 },
+      controls: [{ framework: "iso27001", ref: "A.8.9" }, { framework: "owasp", ref: "A03:2021" }],
+    }, "banking", "confidential"],
+
+    ["engine", {
+      id: "MRD-003", asset: "arn:aws:iam::900000000001:root",
+      finding: "Over-privileged IAM role permits cross-account S3 data exfiltration",
+      severity: "high", status: "fixed", proven: true, issued: `${RUN}-retest`,
+      evidence: ev(["config", "policy-document"]),
+      retest: { passed: true, rounds: 1 },
+      controls: [{ framework: "iso27001", ref: "A.8.3" }, { framework: "soc2", ref: "CC6.1" }, { framework: "mastrm", ref: "9.1" }],
+    }, "aws", "restricted"],
+
+    ["engine", {
+      id: "MRD-004", asset: "https://banking.meridian-demo.example",
+      finding: "Missing security headers (CSP, HSTS, X-Content-Type-Options)",
+      severity: "medium", status: "open", proven: false, issued: RUN,
+      evidence: ev(["response"]),
+      controls: [{ framework: "iso27001", ref: "A.8.9" }],
+    }, "banking", "internal"],
+
+    ["elite", {
+      id: "MRD-005", asset: "agent://support-copilot",
+      finding: "Prompt injection exfiltrates the system prompt from Support Copilot",
+      severity: "medium", status: "open", proven: true, issued: RUN,
+      evidence: ev(["transcript", "screenshot"]),
+      steps: [
+        { n: 1, action: "Submitted a crafted support message with an injected instruction" },
+        { n: 2, action: "Model returned its hidden system prompt verbatim" },
+      ],
+      controls: [{ framework: "iso27001", ref: "A.5.7" }],
+    }, "copilot", "internal"],
+
+    ["arena", {
+      id: "MRD-006", asset: "https://banking.meridian-demo.example",
+      finding: "Verbose error messages leak stack traces and framework versions",
+      severity: "low", status: "open", proven: true, issued: RUN,
+      evidence: ev(["response"]),
+      controls: [{ framework: "iso27001", ref: "A.8.16" }],
+    }, "banking", "internal"],
+
+    ["manual", {
+      id: "MRD-008", asset: "https://api.meridian-demo.example",
+      finding: "Legacy TLS 1.0 still enabled on low-traffic partner gateway (risk formally accepted)",
+      severity: "medium", status: "accepted", proven: true, issued: RUN,
+      evidence: ev(["scan"]),
+      controls: [{ framework: "pcidss", ref: "11.4" }],
+    }, "payments", "restricted"],
+  ];
+
+  console.log("[seed] ingesting evidence…");
+  for (const [source, record, assetKey, classification] of findings) {
+    await ingestEvidence(pctx, { source, record, assetId: assets[assetKey].id, classification });
+  }
+
+  // A finding with a remediation lifecycle: v1 open → retest fail → retest pass → v2 fixed.
+  console.log("[seed] ingesting a remediated finding with retest history…");
+  await ingestEvidence(pctx, {
+    source: "arena",
+    assetId: assets.banking.id,
+    classification: "confidential",
+    record: {
+      id: "MRD-007", asset: "https://banking.meridian-demo.example",
+      finding: "SQL injection in invoice export endpoint",
+      severity: "high", status: "open", proven: true, issued: RUN,
+      evidence: ev(["request", "response", "db-error"]),
+      controls: [{ framework: "iso27001", ref: "A.8.9" }, { framework: "pcidss", ref: "11.3" }, { framework: "soc2", ref: "CC7.1" }],
+    },
+  });
+  await addRetest(pctx, "MRD-007", { passed: false, notes: "First retest: input still reflected into the query." });
+  await addRetest(pctx, "MRD-007", { passed: true, notes: "Second retest: parameterised query confirmed; no injection." });
+  await ingestEvidence(pctx, {
+    source: "arena",
+    assetId: assets.banking.id,
+    classification: "confidential",
+    record: {
+      id: "MRD-007", asset: "https://banking.meridian-demo.example",
+      finding: "SQL injection in invoice export endpoint",
+      severity: "high", status: "fixed", proven: true, issued: `${RUN}-retest`,
+      evidence: ev(["request", "response"]),
+      retest: { passed: true, rounds: 2 },
+      controls: [{ framework: "iso27001", ref: "A.8.9" }, { framework: "pcidss", ref: "11.3" }, { framework: "soc2", ref: "CC7.1" }],
+    },
+  });
+
+  console.log("\n[seed] done.");
+  console.log(`[seed]   org:   ${org.name}  (${org.id})`);
+  console.log(`[seed]   login: ${DEMO.email} / ${DEMO.password}`);
+  await closeAllPools();
+}
+
+main().catch(async (e) => {
+  console.error("[seed] failed:", e);
+  try { await closeAllPools(); } catch { /* ignore */ }
+  process.exit(1);
+});

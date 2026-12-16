@@ -36,6 +36,17 @@ credentialed external integrations are tracked as **blocked** in
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
+## Offensor Proof (M1 — shipped)
+
+The first complete customer-facing product: signed evidence ingestion,
+versioned storage under per-tenant RLS, cryptographic verification, control
+mapping, the Offensor Score, verifiable exports, and a premium web console.
+Private signing keys are envelope-encrypted and never leave the server.
+
+- Product guide, security model, run & deploy steps: [`docs/PROOF.md`](docs/PROOF.md)
+- Screenshots of the working console: [`docs/screenshots/`](docs/screenshots/)
+- Verify an exported package offline: `node packages/proof/dist/cli/verify.js <package>.json`
+
 ## Safety model (non-negotiable)
 
 Offensor operates offensive capability **only** within explicit, signed
