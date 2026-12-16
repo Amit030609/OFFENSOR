@@ -138,3 +138,19 @@ cohort (5 peers) the result is `insufficient_peers` with no percentile, and the
 figure is labelled the Offensor platform cohort, not an external standard.
 Consequences: Honest, privacy-preserving benchmarking that respects the tenant
 isolation boundary; no manufactured peer or regulatory claims.
+
+## ADR-0012 — Forecast is explicitly probabilistic; projections are never facts
+**2026-12-16 · Accepted**
+Context: Forecast must deliver predictive risk value without presenting
+speculation as established fact, and without claiming incidents will occur.
+Decision: Forecasting is scenario-based and structural about its honesty. Every
+projection object carries `kind: "projection"`, its assumption, a confidence
+derived from the number of supporting snapshots, and a disclaimer. The default
+`hold` scenario (posture unchanged) always exists; a `trend` scenario (recent
+rate of change continues, via least-squares slope) is added only when dated
+history supports it; scores are clamped 0–1000. Readiness tiers are a
+deterministic, documented classification of current state. The exposure outlook
+quantifies demonstrated open+proven exposure and states that it persists until
+remediated — it never predicts a breach. Forecast records are immutable.
+Consequences: Real predictive value with no overclaiming; the honesty cannot be
+styled away because it is encoded in the data shapes and stored records.

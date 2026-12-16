@@ -7,7 +7,7 @@ cannot be genuinely stood up here is marked 🚧 Blocked, never Done.
 
 Status legend: ✅ Done · 🟡 In progress · ⬜ Not started · 🚧 Blocked (needs infra/creds)
 
-_Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **221 tests** green (+ full Playwright customer-journey E2E)_
+_Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **233 tests** green (+ full Playwright customer-journey E2E)_
 
 ## M0 — Shared foundations
 | Item | Status | Notes |
@@ -98,10 +98,22 @@ _Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **221 test
 | `/arena/*` API routes | ✅ | campaigns + snapshots + trend + benchmark; RBAC `arena:*` + ABAC + audit |
 | Arena tests | ✅ | 10 package tests + Arena API E2E (campaign→snapshot→trend, benchmark honesty, RBAC, tenancy) |
 
-## M4–M6 — Products & ecosystem
+## M4 — Offensor Forecast (shipped)
 | Item | Status | Notes |
 |---|---|---|
-| Forecast tier model | ⬜ | |
+| Readiness tiers | ✅ | `@offensor/forecast` deterministic resilient/managed/developing/exposed from score+trend+coverage+open-proven |
+| Scenario score projections | ✅ | hold + trend (least-squares slope), clamped 0–1000, confidence-rated, each labelled `kind: projection` with disclaimer |
+| Exposure outlook | ✅ | open-proven profile + weighted index; honest, non-predictive (no breach claims) |
+| Immutable forecast records | ✅ | migration 0008; tenant RLS + append-only (deny_mutation) |
+| `/forecast` API routes | ✅ | generate/list/get; RBAC `forecast:*` + ABAC + audit |
+| Forecast tests | ✅ | 9 package tests + Forecast API E2E (generation+labelling, RBAC, tenancy) |
+
+## M5–M8 — Products, unified experience & readiness
+| Item | Status | Notes |
+|---|---|---|
+| Unified web console (shell + product UIs) | ⬜ | premium UI/UX transformation (founder directive) |
+| Compliance Hub framework library | ⬜ | Content must be sourced & versioned |
+| Trust Centre | ⬜ | approvals, consent, risk acceptance |
 | Elite engagement management | ⬜ | |
 | Sovereign deployment management | ⬜ | |
 | Labs research → product workflow | ⬜ | |
