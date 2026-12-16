@@ -7,7 +7,7 @@ cannot be genuinely stood up here is marked 🚧 Blocked, never Done.
 
 Status legend: ✅ Done · 🟡 In progress · ⬜ Not started · 🚧 Blocked (needs infra/creds)
 
-_Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **177 tests** green (+ full Playwright customer-journey E2E)_
+_Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **207 tests** green (+ full Playwright customer-journey E2E)_
 
 ## M0 — Shared foundations
 | Item | Status | Notes |
@@ -76,11 +76,20 @@ _Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **177 test
 | Demo data + E2E customer journey | ✅ | labelled Meridian demo tenant; Playwright login→verify→export journey; 10 screenshots in `docs/screenshots` |
 | Private keys never exposed to browser | ✅ | envelope-encrypted at rest; API returns public keys only |
 
-## M2–M6 — Products & ecosystem
+## M2 — Offensor Engine (shipped)
 | Item | Status | Notes |
 |---|---|---|
-| Engine orchestration + safety controls | ⬜ | |
-| Engine safe reference modules (6 domains) | ⬜ | Read-only / authorised-only |
+| Authorisation scopes + lifecycle | ✅ | `@offensor/engine` draft→active→revoked/expired, named approver, time window; tenant RLS (migration 0005) |
+| Deterministic safety kernel | ✅ | scope enforced at creation + before/between every step; emergency stop re-read per step; every decision audited |
+| Run lifecycle + orchestrator | ✅ | draft→running→completed/failed/stopped across Discover→…→Retest; emits signed Proof evidence (`source: engine`) |
+| Safe reference modules (6 domains) | ✅ | headers, TLS, exposed-paths, IAM exposure, quantum crypto inventory, OT passive visibility, human posture, AI prompt-injection (scope-gated) — all read-only |
+| Live exploitation gated | ✅ | `web.exploit-validate` registered but never executed; orchestrator records a `gated` step |
+| `/engine/*` API routes | ✅ | scopes + runs (list/create/get/approve/revoke/execute/stop); RBAC `assessment:*` + ABAC + audit |
+| Engine tests | ✅ | 23 package tests + Engine API E2E (scope/run lifecycle, controlled execution with verifiable findings, stop, RBAC, tenancy) |
+
+## M3–M6 — Products & ecosystem
+| Item | Status | Notes |
+|---|---|---|
 | Arena scoring engine | ⬜ | |
 | Forecast tier model | ⬜ | |
 | Elite engagement management | ⬜ | |
@@ -94,7 +103,7 @@ _Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **177 test
 ## Blocked (needs infrastructure / credentials / authorisation)
 | Item | Needs |
 |---|---|
-| GitHub repository + push | ✅ Resolved — Amit030609/OFFENSOR connected; M0 on `main`, M1 on `claude/m1-proof` |
+| GitHub repository + push | ✅ Resolved — Amit030609/OFFENSOR connected; M0 on `main`, M1 on `claude/m1-proof`, M2 on `claude/m2-engine` |
 | Live deployment (any env) | 🚧 Hosting, domains, secrets management |
 | SSO with a real IdP | 🚧 IdP tenant + client credentials |
 | Jira / ServiceNow / Slack / SIEM connectors | 🚧 Customer credentials + endpoints |
