@@ -29,6 +29,7 @@ const { adoptFramework, assignControlOwner, captureAssessment } = await import(d
 const { upsertTrustProfile, acceptRisk, generateAssuranceDoc } = await import(d("packages/trust/dist/index.js"));
 const { createEngagement, advanceEngagement, addMilestone, setMilestoneStatus, addDeliverable } = await import(d("packages/elite/dist/index.js"));
 const { createAdvisory, setAdvisoryStatus } = await import(d("packages/labs/dist/index.js"));
+const { upsertResidencyProfile, addProcessingRecord, addSubprocessor } = await import(d("packages/sovereign/dist/index.js"));
 
 const DEMO = {
   orgName: "Meridian Financial (Demo)",
@@ -363,6 +364,23 @@ async function main() {
   });
 
   console.log(`[seed]   3 advisories (2 published, 1 draft); detection advisory linked to evidence ${sqliEvidence.id}`);
+
+  // ---- Sovereign: data-residency & deployment governance --------------------
+  console.log("[seed] declaring Sovereign residency profile + inventory…");
+  await upsertResidencyProfile(pctx, {
+    residencyRegion: "eu-west",
+    deploymentModel: "dedicated_cloud",
+    encryptionPosture: "customer_managed_key",
+    dataClassification: "restricted",
+    attested: true,
+    notes: "EU-resident dedicated deployment for Meridian Financial (demo).",
+  });
+  await addProcessingRecord(pctx, { dataCategory: "Signed evidence", purpose: "Assurance & audit trail", residencyRegion: "eu-west", legalBasis: "contract", retentionDays: 2555, containsPii: false });
+  await addProcessingRecord(pctx, { dataCategory: "Identity & access records", purpose: "Authentication & RBAC", residencyRegion: "eu-west", legalBasis: "contract", retentionDays: 365, containsPii: true });
+  await addProcessingRecord(pctx, { dataCategory: "Assessment findings", purpose: "Security posture", residencyRegion: "eu-west", legalBasis: "legitimate_interest", retentionDays: 1095, containsPii: false });
+  await addSubprocessor(pctx, { name: "EU Cloud Region (primary hosting)", purpose: "Compute & storage", region: "eu-west" });
+  await addSubprocessor(pctx, { name: "Global Status/Monitoring", purpose: "Uptime monitoring", region: "us" }); // intentionally out-of-region to demo the posture flag
+  console.log("[seed]   residency eu-west / dedicated_cloud / CMK; 3 processing records; 2 subprocessors (1 out-of-region)");
 
   console.log("\n[seed] done.");
   console.log(`[seed]   org:   ${org.name}  (${org.id})`);

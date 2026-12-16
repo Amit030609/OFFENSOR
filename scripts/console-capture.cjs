@@ -101,6 +101,7 @@ async function run(device, suffix, size) {
     return j.advisories && j.advisories[0] ? j.advisories[0].id : null;
   });
   if (advId) await shoot(page, `#/labs/advisories/${advId}`, `17-labs-advisory-detail-${suffix}.png`);
+  await shoot(page, "#/sovereign", `18-sovereign-${suffix}.png`);
 
   await browser.close();
 }

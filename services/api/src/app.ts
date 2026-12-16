@@ -151,6 +151,22 @@ import {
   type AdvisoryStatus,
   type AdvisoryReference,
 } from "@offensor/labs";
+import {
+  getResidencyProfile,
+  upsertResidencyProfile,
+  addProcessingRecord,
+  updateProcessingRecord,
+  listProcessingRecords,
+  addSubprocessor,
+  setSubprocessorStatus,
+  listSubprocessors,
+  sovereigntyPosture,
+  renderDeploymentConfig,
+  type DeploymentModel,
+  type EncryptionPosture,
+  type DataClassification,
+  type SubprocessorStatus,
+} from "@offensor/sovereign";
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
@@ -285,6 +301,10 @@ function eliteResource(orgId: OrgId) {
 
 function labsResource(orgId: OrgId) {
   return { type: "labs" as const, attributes: { orgId } };
+}
+
+function sovereignResource(orgId: OrgId) {
+  return { type: "sovereign" as const, attributes: { orgId } };
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -1561,6 +1581,164 @@ export function buildRouter(services: AppServices): Router {
         reqStr(b, "status") as AdvisoryStatus,
       );
       return json(200, { advisory });
+    }),
+  });
+
+  // --- Sovereign (data residency & sovereign-deployment governance) -------
+  router.add({
+    method: "GET",
+    pattern: "/sovereign/posture",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", sovereignResource(ctx.auth.orgId));
+      const posture = await sovereigntyPosture(ctx.auth.tenant);
+      return json(200, { posture });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/sovereign/profile",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", sovereignResource(ctx.auth.orgId));
+      const profile = await getResidencyProfile(ctx.auth.tenant);
+      return json(200, { profile });
+    }),
+  });
+
+  router.add({
+    method: "PUT",
+    pattern: "/sovereign/profile",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", sovereignResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const profile = await upsertResidencyProfile(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          ...(typeof b.residencyRegion === "string" || b.residencyRegion === null ? { residencyRegion: b.residencyRegion as string | null } : {}),
+          ...(typeof b.deploymentModel === "string" ? { deploymentModel: b.deploymentModel as DeploymentModel } : {}),
+          ...(typeof b.encryptionPosture === "string" ? { encryptionPosture: b.encryptionPosture as EncryptionPosture } : {}),
+          ...(typeof b.dataClassification === "string" ? { dataClassification: b.dataClassification as DataClassification } : {}),
+          ...(typeof b.attested === "boolean" ? { attested: b.attested } : {}),
+          ...(typeof b.notes === "string" || b.notes === null ? { notes: b.notes as string | null } : {}),
+        },
+      );
+      return json(200, { profile });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/sovereign/processing",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", sovereignResource(ctx.auth.orgId));
+      const records = await listProcessingRecords(ctx.auth.tenant);
+      return json(200, { records });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/sovereign/processing",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", sovereignResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const record = await addProcessingRecord(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          dataCategory: reqStr(b, "dataCategory"),
+          ...(typeof b.purpose === "string" ? { purpose: b.purpose } : {}),
+          ...(typeof b.residencyRegion === "string" ? { residencyRegion: b.residencyRegion } : {}),
+          ...(typeof b.legalBasis === "string" ? { legalBasis: b.legalBasis } : {}),
+          ...(typeof b.retentionDays === "number" ? { retentionDays: b.retentionDays } : {}),
+          ...(typeof b.containsPii === "boolean" ? { containsPii: b.containsPii } : {}),
+        },
+      );
+      return json(201, { record });
+    }),
+  });
+
+  router.add({
+    method: "PATCH",
+    pattern: "/sovereign/processing/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", sovereignResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const record = await updateProcessingRecord(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        {
+          ...(typeof b.dataCategory === "string" ? { dataCategory: b.dataCategory } : {}),
+          ...(typeof b.purpose === "string" ? { purpose: b.purpose } : {}),
+          ...(typeof b.residencyRegion === "string" ? { residencyRegion: b.residencyRegion } : {}),
+          ...(typeof b.legalBasis === "string" ? { legalBasis: b.legalBasis } : {}),
+          ...(typeof b.retentionDays === "number" ? { retentionDays: b.retentionDays } : {}),
+          ...(typeof b.containsPii === "boolean" ? { containsPii: b.containsPii } : {}),
+        },
+      );
+      return json(200, { record });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/sovereign/subprocessors",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", sovereignResource(ctx.auth.orgId));
+      const subprocessors = await listSubprocessors(ctx.auth.tenant);
+      return json(200, { subprocessors });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/sovereign/subprocessors",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", sovereignResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const subprocessor = await addSubprocessor(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          name: reqStr(b, "name"),
+          ...(typeof b.purpose === "string" ? { purpose: b.purpose } : {}),
+          ...(typeof b.region === "string" ? { region: b.region } : {}),
+        },
+      );
+      return json(201, { subprocessor });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/sovereign/subprocessors/:id/status",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", sovereignResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const subprocessor = await setSubprocessorStatus(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        reqStr(b, "status") as SubprocessorStatus,
+      );
+      return json(200, { subprocessor });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/sovereign/deployment-config",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", sovereignResource(ctx.auth.orgId));
+      const config = await renderDeploymentConfig(ctx.auth.tenant);
+      return json(200, { config });
     }),
   });
 

@@ -302,3 +302,40 @@ publish lifecycle, shows domains/tags/references and links any grounded evidence
 Consequences: Tenant research is organised around real assessment domains and
 grounded in signed evidence. 293 tests green (typecheck + build + full suite +
 desktop/mobile visual review).
+
+## ADR-0018 — Offensor Sovereign: data-residency & sovereign-deployment governance (M7)
+**2026-12-16 · Accepted**
+Context: Sovereign serves customers with data-sovereignty and sovereign-
+deployment requirements (region residency, dedicated/self-hosted/air-gapped
+topologies, customer-held keys). In this environment the platform cannot
+technically ENFORCE region pinning or run the deployment, so Sovereign must be
+honest: it governs and DECLARES sovereignty and renders deployment config, and
+never claims enforcement it does not perform.
+Decision:
+(1) **`@offensor/sovereign`** models a per-tenant **residency profile**
+(residency region, deployment model shared/dedicated/self-hosted/air-gapped,
+encryption posture provider/CMK/HYOK, data classification, customer attestation),
+a **data-processing inventory** (category, region, legal basis, retention, PII
+flag) and a **subprocessor registry** (name, region, status).
+(2) **Honest posture** — `sovereigntyPosture` derives a readiness view (per-
+control ok/attention/gap) and an explicit `enforcement` statement that these
+controls are declared/attested and NOT technically enforced by the running
+platform here; enforcement is delivered through the deployment architecture and
+contracted model. It flags active subprocessors processing outside the declared
+region.
+(3) **Architecture-as-config** — `renderDeploymentConfig` emits a deterministic
+`SovereignDeployment` configuration artifact (status `configuration_only`) from
+the declarations, carrying notes that make clear it is a plan to apply through a
+platform/SRE pipeline, not a running deployment. This satisfies the directive's
+"deliver Sovereign as architecture + config where infrastructure is unavailable".
+(4) **Storage** — migration `0012_sovereign.sql` adds three tenant tables
+(residency_profiles [org_id PK], data_processing_records, subprocessors), all
+`ENABLE`+`FORCE` RLS; mutable (declarations iterate; changes are audited).
+(5) **API/RBAC** — `/sovereign/*` routes behind `authorize()`; `sovereign:*` per
+role (owner/admin full; operator read/create/update; analyst read; viewer read).
+(6) **Console** — Sovereign is now available: posture tiles + honest enforcement
+banner, a per-control posture table, a residency-profile editor, the processing
+inventory and subprocessor registry, and a one-click rendered deployment config.
+Consequences: Sovereignty requirements are governed, declared and rendered as
+deployable configuration, without overstating technical enforcement. 305 tests
+green (typecheck + build + full suite + desktop/mobile visual review).

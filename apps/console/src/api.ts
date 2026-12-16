@@ -208,6 +208,68 @@ export interface LibraryStats {
   byCategory: Record<AdvisoryCategory, number>;
 }
 
+// ---- Sovereign ------------------------------------------------------------
+export type DeploymentModel = "shared_cloud" | "dedicated_cloud" | "self_hosted" | "air_gapped";
+export type EncryptionPosture = "provider_managed" | "customer_managed_key" | "hold_your_own_key";
+export type DataClassification = "public" | "internal" | "confidential" | "restricted";
+export type SubprocessorStatus = "active" | "pending" | "removed";
+export interface ResidencyProfile {
+  orgId: string;
+  residencyRegion?: string;
+  deploymentModel: DeploymentModel;
+  encryptionPosture: EncryptionPosture;
+  dataClassification: DataClassification;
+  attested: boolean;
+  notes?: string;
+  updatedBy?: string;
+  updatedAt: string;
+}
+export interface ProcessingRecord {
+  id: string;
+  dataCategory: string;
+  purpose?: string;
+  residencyRegion?: string;
+  legalBasis?: string;
+  retentionDays?: number;
+  containsPii: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface Subprocessor {
+  id: string;
+  name: string;
+  purpose?: string;
+  region?: string;
+  status: SubprocessorStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+export type CheckState = "ok" | "attention" | "gap";
+export interface PostureCheck { key: string; label: string; state: CheckState; detail: string }
+export interface SovereigntyPosture {
+  configured: boolean;
+  attested: boolean;
+  residencyRegion: string | null;
+  deploymentModel: string | null;
+  checks: PostureCheck[];
+  readyChecks: number;
+  totalChecks: number;
+  enforcement: string;
+  counts: { processingRecords: number; piiRecords: number; subprocessors: number; outOfRegionSubprocessors: number };
+}
+export interface DeploymentConfig {
+  apiVersion: string;
+  kind: string;
+  generatedAt: string;
+  status: string;
+  org: { id: string };
+  residency: { region: string | null; deploymentModel: string; encryptionPosture: string; dataClassification: string; attested: boolean };
+  dataPlane: { categories: { category: string; region: string | null; containsPii: boolean; retentionDays: number | null }[]; piiCategories: number };
+  subprocessors: { name: string; region: string | null; purpose: string | null; status: string }[];
+  posture: { readyChecks: number; totalChecks: number; outOfRegionSubprocessors: number };
+  notes: string[];
+}
+
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
     super(message);
@@ -319,4 +381,15 @@ export const api = {
   createAdvisory: (body: { title: string; category?: AdvisoryCategory; severity?: Severity; domains?: string[]; summary?: string; body?: string; references?: AdvisoryReference[]; evidenceIds?: string[]; tags?: string[] }) => request<{ advisory: Advisory }>("POST", "/labs/advisories", { body }),
   updateAdvisory: (id: string, body: { title?: string; category?: AdvisoryCategory; severity?: Severity; domains?: string[]; summary?: string; body?: string; references?: AdvisoryReference[]; evidenceIds?: string[]; tags?: string[] }) => request<{ advisory: Advisory }>("PATCH", `/labs/advisories/${id}`, { body }),
   setAdvisoryStatus: (id: string, status: AdvisoryStatus) => request<{ advisory: Advisory }>("POST", `/labs/advisories/${id}/status`, { body: { status } }),
+
+  // sovereign
+  sovereignPosture: () => request<{ posture: SovereigntyPosture }>("GET", "/sovereign/posture"),
+  sovereignProfile: () => request<{ profile: ResidencyProfile | null }>("GET", "/sovereign/profile"),
+  updateSovereignProfile: (body: { residencyRegion?: string | null; deploymentModel?: DeploymentModel; encryptionPosture?: EncryptionPosture; dataClassification?: DataClassification; attested?: boolean; notes?: string | null }) => request<{ profile: ResidencyProfile }>("PUT", "/sovereign/profile", { body }),
+  listProcessingRecords: () => request<{ records: ProcessingRecord[] }>("GET", "/sovereign/processing"),
+  addProcessingRecord: (body: { dataCategory: string; purpose?: string; residencyRegion?: string; legalBasis?: string; retentionDays?: number; containsPii?: boolean }) => request<{ record: ProcessingRecord }>("POST", "/sovereign/processing", { body }),
+  listSubprocessors: () => request<{ subprocessors: Subprocessor[] }>("GET", "/sovereign/subprocessors"),
+  addSubprocessor: (body: { name: string; purpose?: string; region?: string }) => request<{ subprocessor: Subprocessor }>("POST", "/sovereign/subprocessors", { body }),
+  setSubprocessorStatus: (id: string, status: SubprocessorStatus) => request<{ subprocessor: Subprocessor }>("POST", `/sovereign/subprocessors/${id}/status`, { body: { status } }),
+  deploymentConfig: () => request<{ config: DeploymentConfig }>("GET", "/sovereign/deployment-config"),
 };
