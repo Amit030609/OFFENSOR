@@ -20,6 +20,7 @@ import { Engagements } from "./screens/elite/Engagements.js";
 import { EngagementDetail } from "./screens/elite/EngagementDetail.js";
 import { Advisories } from "./screens/labs/Advisories.js";
 import { AdvisoryDetail } from "./screens/labs/AdvisoryDetail.js";
+import { Sovereign } from "./screens/sovereign/Sovereign.js";
 
 const ROUTES: Route[] = [
   { path: "/", render: () => <Overview /> },
@@ -38,6 +39,7 @@ const ROUTES: Route[] = [
   { path: "/elite/engagements/:id", render: (p) => <EngagementDetail id={p.id!} /> },
   { path: "/labs/advisories", render: () => <Advisories /> },
   { path: "/labs/advisories/:id", render: (p) => <AdvisoryDetail id={p.id!} /> },
+  { path: "/sovereign", render: () => <Sovereign /> },
 ];
 
 function SoonProduct({ which }: { which: string }) {

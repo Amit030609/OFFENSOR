@@ -34,7 +34,8 @@
     "@offensor/compliance": "workspace:*",
     "@offensor/trust": "workspace:*",
     "@offensor/elite": "workspace:*",
-    "@offensor/labs": "workspace:*"
+    "@offensor/labs": "workspace:*",
+    "@offensor/sovereign": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",
