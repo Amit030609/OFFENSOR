@@ -32,7 +32,8 @@
     "@offensor/arena": "workspace:*",
     "@offensor/forecast": "workspace:*",
     "@offensor/compliance": "workspace:*",
-    "@offensor/trust": "workspace:*"
+    "@offensor/trust": "workspace:*",
+    "@offensor/elite": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",

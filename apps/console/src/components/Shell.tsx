@@ -49,7 +49,10 @@ export const PRODUCTS: ProductDef[] = [
     key: "trust", label: "Trust Centre", to: "#/trust/centre", available: true,
     nav: [{ to: "#/trust/centre", label: "Assurance & governance", icon: "◉" }],
   },
-  { key: "elite", label: "Elite", to: "#/soon/elite", available: false, nav: [] },
+  {
+    key: "elite", label: "Elite", to: "#/elite/engagements", available: true,
+    nav: [{ to: "#/elite/engagements", label: "Engagements", icon: "◆" }],
+  },
   { key: "partners", label: "Partners", to: "#/soon/partners", available: false, nav: [] },
 ];
 

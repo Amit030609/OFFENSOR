@@ -243,3 +243,31 @@ data-backed from the API.
 Consequences: Governance is evidence-backed and honest by construction; neither
 product forks scope management or evidence. 271 tests green (typecheck + build +
 full suite + desktop/mobile visual review).
+
+## ADR-0016 — Offensor Elite: expert-led engagements (M7)
+**2026-12-16 · Accepted**
+Context: Elite is the professional-services layer. It must coordinate expert-led
+work over the existing platform without forking scope or evidence management.
+Decision:
+(1) **`@offensor/elite`** models an **engagement** — a client-facing unit of work
+with a forward-only lifecycle (proposed → scoping → active → delivered → closed),
+an optional lead, linked Engine authorisation scopes, ordered **milestones**, and
+**deliverables** (report / briefing / attestation / rules-of-engagement) that may
+reference Proof evidence.
+(2) **Integration, not duplication** — `engagementOverview` derives the
+engagement's rolled-up work from live data: it lists the Engine runs executed
+under the engagement's linked scopes, aggregates their findings and severities,
+and counts milestones/deliverables. Findings are never invented; an engagement
+with no linked scopes rolls up zero.
+(3) **Storage** — migration `0010_elite.sql` adds three tenant tables
+(engagements, engagement_milestones, engagement_deliverables), all `ENABLE`+`FORCE`
+RLS with per-tenant isolation. These are mutable (status transitions are audited);
+no append-only trigger, because professional-services artefacts iterate before
+delivery.
+(4) **API/RBAC** — `/elite/*` routes behind `authorize()`; `elite:*` permissions
+per role (owner/admin full; operator read+write; analyst read+create; viewer read).
+(5) **Console** — Elite is now available: an engagements list (create, link scopes)
+and an engagement detail that shows the live Engine/Proof rollup and drives the
+lifecycle, milestones and deliverables. Every number is data-backed.
+Consequences: Expert-led delivery is coordinated over real authorised testing and
+signed evidence. 284 tests green (typecheck + build + full suite + visual review).

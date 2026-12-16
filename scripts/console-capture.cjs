@@ -83,6 +83,15 @@ async function run(device, suffix, size) {
   await shoot(page, "#/proof/score", `11-proof-score-${suffix}.png`);
   await shoot(page, "#/compliance/frameworks", `12-compliance-${suffix}.png`);
   await shoot(page, "#/trust/centre", `13-trust-${suffix}.png`);
+  await shoot(page, "#/elite/engagements", `14-elite-engagements-${suffix}.png`);
+  const engId = await page.evaluate(async () => {
+    const s = JSON.parse(localStorage.getItem("offensor.console.session") || "null");
+    if (!s) return null;
+    const r = await fetch("/api/elite/engagements", { headers: { authorization: `Bearer ${s.token}` } });
+    const j = await r.json();
+    return j.engagements && j.engagements[0] ? j.engagements[0].id : null;
+  });
+  if (engId) await shoot(page, `#/elite/engagements/${engId}`, `15-elite-engagement-detail-${suffix}.png`);
 
   await browser.close();
 }

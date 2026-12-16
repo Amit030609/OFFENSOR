@@ -161,6 +161,26 @@ export interface AssuranceDocument {
   createdBy?: string; createdAt: string;
 }
 
+// ---- Elite ----------------------------------------------------------------
+export type EngagementType = "penetration_test" | "red_team" | "advisory" | "incident_response" | "tabletop";
+export type EngagementStatus = "proposed" | "scoping" | "active" | "delivered" | "closed";
+export interface Engagement {
+  id: string; name: string; clientReference?: string; type: EngagementType; status: EngagementStatus;
+  leadUserId?: string; summary?: string; scopeIds: string[]; startedAt?: string; deliveredAt?: string;
+  createdBy?: string; createdAt: string; updatedAt: string;
+}
+export type MilestoneStatus = "pending" | "in_progress" | "done";
+export interface Milestone { id: string; engagementId: string; title: string; status: MilestoneStatus; position: number; dueAt?: string; createdAt: string; updatedAt: string }
+export type DeliverableKind = "report" | "briefing" | "attestation" | "roe";
+export type DeliverableStatus = "draft" | "in_review" | "delivered";
+export interface Deliverable { id: string; engagementId: string; title: string; kind: DeliverableKind; status: DeliverableStatus; summary?: string; evidenceIds: string[]; deliveredAt?: string; createdBy?: string; createdAt: string; updatedAt: string }
+export interface EngagementOverview {
+  engagement: Engagement;
+  runs: { total: number; completed: number; findings: number; gated: number; bySeverity: Record<string, number>; items: { id: string; name: string; status: string; domain: string; findings: number }[] };
+  milestones: { total: number; done: number; items: Milestone[] };
+  deliverables: { total: number; delivered: number; items: Deliverable[] };
+}
+
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
     super(message);
@@ -253,4 +273,15 @@ export const api = {
   withdrawRisk: (id: string) => request<{ acceptance: RiskAcceptance }>("DELETE", `/trust/risk-acceptances/${id}`),
   listAssuranceDocs: () => request<{ documents: AssuranceDocument[] }>("GET", "/trust/assurance"),
   generateAssuranceDoc: (title?: string) => request<{ document: AssuranceDocument }>("POST", "/trust/assurance", { body: title ? { title } : {} }),
+
+  // elite
+  listEngagements: () => request<{ engagements: Engagement[] }>("GET", "/elite/engagements"),
+  createEngagement: (body: { name: string; type?: EngagementType; clientReference?: string; summary?: string; leadUserId?: string; scopeIds?: string[] }) => request<{ engagement: Engagement }>("POST", "/elite/engagements", { body }),
+  engagementOverview: (id: string) => request<{ overview: EngagementOverview }>("GET", `/elite/engagements/${id}`),
+  updateEngagement: (id: string, body: { name?: string; clientReference?: string; summary?: string; leadUserId?: string | null; scopeIds?: string[] }) => request<{ engagement: Engagement }>("PATCH", `/elite/engagements/${id}`, { body }),
+  advanceEngagement: (id: string, status: EngagementStatus) => request<{ engagement: Engagement }>("POST", `/elite/engagements/${id}/advance`, { body: { status } }),
+  addMilestone: (id: string, body: { title: string; dueAt?: string }) => request<{ milestone: Milestone }>("POST", `/elite/engagements/${id}/milestones`, { body }),
+  setMilestoneStatus: (id: string, status: MilestoneStatus) => request<{ milestone: Milestone }>("POST", `/elite/milestones/${id}/status`, { body: { status } }),
+  addDeliverable: (id: string, body: { title: string; kind?: DeliverableKind; summary?: string; evidenceIds?: string[] }) => request<{ deliverable: Deliverable }>("POST", `/elite/engagements/${id}/deliverables`, { body }),
+  setDeliverableStatus: (id: string, status: DeliverableStatus) => request<{ deliverable: Deliverable }>("POST", `/elite/deliverables/${id}/status`, { body: { status } }),
 };
