@@ -64,3 +64,43 @@ autonomous exploitation, persistence or propagation; no action outside a signed
 scope. Live exploitation is a gated, authorised-operator integration interface.
 Consequences: The platform is fully buildable and testable here without creating
 weaponised tooling.
+
+## ADR-0007 — Private signing keys: envelope encryption + control-plane split
+**2026-12-16 · Accepted**
+Context: Proof must sign evidence per tenant without ever exposing private keys
+to the application role, the API response surface, or the browser.
+Decision: Each tenant's private Ed25519 key is AES-256-GCM envelope-encrypted
+under a master key held only in the process environment
+(`OFFENSOR_KMS_MASTER_KEY`), and stored in `signing_key_secrets` — a table the
+RLS app role is fully REVOKED from. A narrow, single-file "control plane"
+(`withControlPlane`) runs on the owner role **with the tenant GUC set**, so RLS
+still scopes the tenant tables while the owner can atomically write the key and
+its wrapped secret and read it back to sign. The stored `master_key_id` lets the
+master key be rotated / moved to a managed KMS/HSM without changing callers.
+Consequences: Private keys never leave the server and are never serialised to
+any caller. The control-plane escalation is small, named and auditable.
+
+## ADR-0008 — Non-destructive key rotation; trust reported separately
+**2026-12-16 · Accepted**
+Context: Rotating or revoking a signing key must not invalidate historical
+evidence, but revocation must still change how that evidence is trusted.
+Decision: Rotation retires the current key (kept in the verification KeyRing)
+and activates a new one. Verification reports cryptographic validity
+(signature + Merkle) and key trust (active/retired/revoked) **separately**; a
+record is "trusted" only when the crypto is valid AND the key is not revoked. A
+revoked key's records remain cryptographically valid but are surfaced as
+untrusted, with reasons.
+Consequences: Honest, legible trust semantics; historical evidence stays
+verifiable across rotations.
+
+## ADR-0009 — Proof console is a separate SPA over the API; public data only
+**2026-12-16 · Accepted**
+Context: The customer-facing console must be premium and brand-faithful without
+widening the security surface.
+Decision: `@offensor/proof-web` is a React + Vite SPA built on
+`@offensor/design-system`, talking only to the `/proof/*` API over a proxy. It
+receives signed records and **public** keys only; all signing, decryption and
+authorization happen server-side. A dependency-free hash router and typed client
+keep the bundle lean.
+Consequences: The browser never holds secrets; the UI is a pure consumer of the
+authorized API.
