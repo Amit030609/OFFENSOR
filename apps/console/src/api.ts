@@ -270,6 +270,68 @@ export interface DeploymentConfig {
   notes: string[];
 }
 
+// ---- Partners -------------------------------------------------------------
+export type LinkStatus = "pending" | "active" | "revoked" | "rejected";
+export type PortfolioScope = "identity" | "products" | "status" | "deployment" | "posture" | "commercial";
+export type DelegationAction = "read" | "export" | "write" | "manage";
+export type DelegationStatus = "active" | "revoked";
+export const ALL_PORTFOLIO_SCOPES: PortfolioScope[] = ["identity", "products", "status", "deployment", "posture", "commercial"];
+export interface PartnerLink {
+  id: string;
+  partnerOrgId: string;
+  customerOrgId: string;
+  status: LinkStatus;
+  portfolioScopes: PortfolioScope[];
+  requestedBy?: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface Delegation {
+  id: string;
+  customerOrgId: string;
+  partnerOrgId: string;
+  partnerUserId?: string;
+  product: string;
+  resourceId?: string;
+  actions: DelegationAction[];
+  status: DelegationStatus;
+  grantedBy: string;
+  grantedAt: string;
+  expiresAt?: string;
+  revokedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface PortfolioEntry {
+  customerOrgId: string;
+  linkId: string;
+  portfolioScopes: PortfolioScope[];
+  identity?: { name: string; slug: string };
+  accountStatus?: string;
+  products?: string[];
+  deployment?: { model: string; region: string | null; separatelyGoverned: boolean };
+  posture?: { currentFindings: number; bySeverity: Record<string, number> };
+  commercial?: { available: false; note: string };
+}
+export interface PartnerEvidenceView {
+  id: string; findingId: string; severity: string; status: string; proven: boolean;
+  source: string; classification: string; finding: string; issued: string | null; createdAt: string;
+}
+export interface DelegatedEvidenceResult {
+  customerOrgId: string; delegationId: string; items: PartnerEvidenceView[]; total: number;
+}
+export interface PortfolioBenchmark {
+  cohortSize: number; sufficient: boolean; minCohort: number;
+  totalCurrentFindings?: number; averageFindingsPerCustomer?: number;
+  bySeverity?: Record<string, number>; note: string;
+}
+export interface AccessHistoryEntry {
+  id: string; actorLabel: string; action: string; resourceType: string | null;
+  resourceId: string | null; outcome: string; metadata: Record<string, unknown>; at: string;
+}
+
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
     super(message);
@@ -392,4 +454,22 @@ export const api = {
   addSubprocessor: (body: { name: string; purpose?: string; region?: string }) => request<{ subprocessor: Subprocessor }>("POST", "/sovereign/subprocessors", { body }),
   setSubprocessorStatus: (id: string, status: SubprocessorStatus) => request<{ subprocessor: Subprocessor }>("POST", `/sovereign/subprocessors/${id}/status`, { body: { status } }),
   deploymentConfig: () => request<{ config: DeploymentConfig }>("GET", "/sovereign/deployment-config"),
+
+  // partners (partner-side)
+  partnerPortfolio: () => request<{ portfolio: PortfolioEntry[] }>("GET", "/partners/portfolio"),
+  partnerCustomers: () => request<{ links: PartnerLink[] }>("GET", "/partners/customers"),
+  requestPartnerLink: (customerOrgId: string) => request<{ link: PartnerLink }>("POST", "/partners/links", { body: { customerOrgId } }),
+  withdrawPartnerLink: (id: string) => request<{ link: PartnerLink }>("POST", `/partners/links/${id}/revoke`),
+  partnerBenchmark: () => request<{ benchmark: PortfolioBenchmark }>("GET", "/partners/benchmark"),
+  partnerDelegations: () => request<{ delegations: Delegation[] }>("GET", "/partners/delegations"),
+  partnerCustomerEvidence: (orgId: string, findingId?: string) => request<{ result: DelegatedEvidenceResult }>("GET", `/partners/customers/${orgId}/evidence${findingId ? `?findingId=${encodeURIComponent(findingId)}` : ""}`),
+  // partners (customer-side)
+  incomingPartners: () => request<{ links: PartnerLink[] }>("GET", "/partners/incoming"),
+  approvePartner: (id: string, portfolioScopes?: PortfolioScope[]) => request<{ link: PartnerLink }>("POST", `/partners/incoming/${id}/approve`, { body: portfolioScopes ? { portfolioScopes } : {} }),
+  revokePartner: (id: string) => request<{ link: PartnerLink }>("POST", `/partners/incoming/${id}/revoke`),
+  setPartnerScopes: (id: string, portfolioScopes: PortfolioScope[]) => request<{ link: PartnerLink }>("POST", `/partners/incoming/${id}/scopes`, { body: { portfolioScopes } }),
+  grantedDelegations: () => request<{ delegations: Delegation[] }>("GET", "/partners/granted"),
+  grantDelegation: (body: { partnerOrgId: string; product: string; partnerUserId?: string; resourceId?: string; actions?: DelegationAction[]; expiresAt?: string }) => request<{ delegation: Delegation }>("POST", "/partners/granted", { body }),
+  revokeDelegation: (id: string) => request<{ delegation: Delegation }>("POST", `/partners/granted/${id}/revoke`),
+  partnerAccessHistory: () => request<{ history: AccessHistoryEntry[] }>("GET", "/partners/access-history"),
 };

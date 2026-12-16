@@ -1,0 +1,25 @@
+{
+  "name": "@offensor/partners",
+  "version": "0.1.0",
+  "description": "Offensor Partners: partner portfolio + customer-controlled delegation. Explicit consent links, granular revocable delegations, an RLS-preserving cross-tenant authorization layer and immutable audit.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "private": true,
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@offensor/platform-core": "workspace:*",
+    "@offensor/data": "workspace:*",
+    "@offensor/audit": "workspace:*",
+    "@offensor/proof": "workspace:*",
+    "@offensor/sovereign": "workspace:*"
+  },
+  "devDependencies": { "@types/node": "^22.10.7", "vitest": "^3.0.5" }
+}

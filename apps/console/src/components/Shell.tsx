@@ -61,7 +61,13 @@ export const PRODUCTS: ProductDef[] = [
     key: "sovereign", label: "Sovereign", to: "#/sovereign", available: true,
     nav: [{ to: "#/sovereign", label: "Residency & deployment", icon: "⬣" }],
   },
-  { key: "partners", label: "Partners", to: "#/soon/partners", available: false, nav: [] },
+  {
+    key: "partners", label: "Partners", to: "#/partners", available: true,
+    nav: [
+      { to: "#/partners", label: "Partner portfolio", icon: "◫" },
+      { to: "#/partners/access", label: "Partner access", icon: "⚿" },
+    ],
+  },
 ];
 
 function pathOf(hash: string): string {

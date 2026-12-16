@@ -102,7 +102,27 @@ async function run(device, suffix, size) {
   });
   if (advId) await shoot(page, `#/labs/advisories/${advId}`, `17-labs-advisory-detail-${suffix}.png`);
   await shoot(page, "#/sovereign", `18-sovereign-${suffix}.png`);
+  // Partner access management — viewed as the CUSTOMER (Meridian): incoming
+  // partner links, granted delegations and the cross-tenant access history.
+  await shoot(page, "#/partners/access", `19-partners-access-${suffix}.png`);
 
+  await browser.close();
+}
+
+// The partner portfolio is viewed as the PARTNER org (Aegis MSSP), which sees
+// only the customer's consented portfolio categories — never raw tenant data.
+async function runPartner(suffix, size) {
+  const browser = await chromium.launch({ args: ["--no-sandbox"] });
+  const context = await browser.newContext({ viewport: size, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/#/login`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(300);
+  await page.fill('input[type="email"]', "partner.lead@aegis-mssp-demo.offensor.com");
+  await page.fill('input[type="password"]', "partner-demo-password-2026");
+  await page.click('button[type="submit"]');
+  await page.waitForFunction(() => !!localStorage.getItem("offensor.console.session"), null, { timeout: 10000 });
+  await page.waitForTimeout(600);
+  await shoot(page, "#/partners", `20-partners-portfolio-${suffix}.png`);
   await browser.close();
 }
 
@@ -112,5 +132,8 @@ async function run(device, suffix, size) {
   await run("desktop", "desktop", { width: 1440, height: 900 });
   console.log("[capture] mobile…");
   await run("mobile", "mobile", { width: 390, height: 844 });
+  console.log("[capture] partner portfolio (desktop + mobile)…");
+  await runPartner("desktop", { width: 1440, height: 900 });
+  await runPartner("mobile", { width: 390, height: 844 });
   console.log("[capture] done →", OUT);
 })().catch((e) => { console.error(e); process.exit(1); });

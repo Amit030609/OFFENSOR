@@ -2,8 +2,8 @@
 
 The single, premium operator surface for the Offensor platform. One application
 shell presents every shipped product — **Proof**, **Engine**, **Arena**,
-**Forecast**, **Compliance Hub**, **Trust Centre**, **Elite**, **Labs** and **Sovereign** — against the
-real backend, with forthcoming products shown as
+**Forecast**, **Compliance Hub**, **Trust Centre**, **Elite**, **Labs**, **Sovereign**
+and **Partners** — against the real backend, with forthcoming products shown as
 explicitly disabled "coming soon" entries so the portfolio is complete and
 honest.
 
@@ -43,6 +43,8 @@ honest.
 | `#/labs/advisories` | Labs — advisory library | stat tiles, status/category/domain filters, draft advisories |
 | `#/labs/advisories/:id` | Advisory detail | publish lifecycle, domains/tags/references, grounded evidence links |
 | `#/sovereign` | Sovereign — residency & deployment | residency profile, data-processing inventory, subprocessor registry, honest posture, rendered deployment config |
+| `#/partners` | Partners — customer portfolio (partner view) | consent-scoped portfolio cards, anonymised benchmark (min cohort 3), link request, delegated-evidence drill-down |
+| `#/partners/access` | Partners — access management (customer view) | approve/reject/revoke partner links with portfolio-scope chooser, grant/revoke delegations, immutable cross-tenant access history |
 
 ## Honesty guarantees (enforced in the UI)
 

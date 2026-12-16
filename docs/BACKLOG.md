@@ -111,16 +111,14 @@ _Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **233 test
 ## M5–M8 — Products, unified experience & readiness
 | Item | Status | Notes |
 |---|---|---|
-| Unified web console (shell + product UIs) | ⬜ | premium UI/UX transformation (founder directive) |
-| Compliance Hub framework library | ⬜ | Content must be sourced & versioned |
-| Trust Centre | ⬜ | approvals, consent, risk acceptance |
-| Elite engagement management | ⬜ | |
-| Sovereign deployment management | ⬜ | |
-| Labs research → product workflow | ⬜ | |
-| Trust Centre | ⬜ | |
-| Compliance Hub framework library | ⬜ | Content must be sourced & versioned |
-| Partners multi-tenant / white-label | ⬜ | |
-| Ecosystem integration + E2E tests | ⬜ | |
+| Unified web console (shell + product UIs) | ✅ | premium UI/UX transformation (founder directive); all 10 products in-shell |
+| Compliance Hub framework library | ✅ | M6 `@offensor/compliance`; adoption/control owners/assessments; demo frameworks labelled |
+| Trust Centre | ✅ | M6 `@offensor/trust`; profile, authorizations, risk acceptance, assurance docs |
+| Elite engagement management | ✅ | M7 `@offensor/elite`; engagements, milestones, deliverables over authorised scopes |
+| Sovereign deployment management | ✅ | M7 `@offensor/sovereign`; residency/processing/subprocessors + rendered deployment config (declared, not enforced) |
+| Labs research → product workflow | ✅ | M7 `@offensor/labs`; advisories grounded in signed evidence |
+| Partners portfolio + customer-controlled delegation | ✅ | M7 `@offensor/partners`; consent-scoped portfolio, revocable delegations, no RLS bypass (ADR-0019) |
+| Ecosystem integration + E2E tests | 🚧 | per-product E2E + demo seed green; cross-product journey E2E pending (M8) |
 
 ## Blocked (needs infrastructure / credentials / authorisation)
 | Item | Needs |
