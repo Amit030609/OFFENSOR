@@ -96,6 +96,11 @@ import {
   postureTrend,
   computeBenchmark,
 } from "@offensor/arena";
+import {
+  generateForecast,
+  getForecast,
+  listForecasts,
+} from "@offensor/forecast";
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
@@ -210,6 +215,10 @@ function assessmentResource(orgId: OrgId) {
 
 function arenaResource(orgId: OrgId) {
   return { type: "arena" as const, attributes: { orgId } };
+}
+
+function forecastResource(orgId: OrgId) {
+  return { type: "forecast" as const, attributes: { orgId } };
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -929,6 +938,46 @@ export function buildRouter(services: AppServices): Router {
       authorize(ctx.auth.subject, "read", arenaResource(ctx.auth.orgId));
       const benchmark = await computeBenchmark(ctx.auth.tenant);
       return json(200, { benchmark });
+    }),
+  });
+
+  // --- Forecast ----------------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/forecast",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", forecastResource(ctx.auth.orgId));
+      const forecasts = await listForecasts(ctx.auth.tenant);
+      return json(200, { forecasts, latest: forecasts[0] ?? null });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/forecast",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", forecastResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const horizonDays = typeof b.horizonDays === "number" ? b.horizonDays : undefined;
+      const forecast = await generateForecast(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        horizonDays !== undefined ? { horizonDays } : {},
+      );
+      return json(201, { forecast });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/forecast/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", forecastResource(ctx.auth.orgId));
+      const forecast = await getForecast(ctx.auth.tenant, ctx.params.id!);
+      if (!forecast) throw new NotFoundError("forecast not found");
+      return json(200, { forecast });
     }),
   });
 

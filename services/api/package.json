@@ -29,7 +29,8 @@
     "@offensor/evidence-schema": "workspace:*",
     "@offensor/proof": "workspace:*",
     "@offensor/engine": "workspace:*",
-    "@offensor/arena": "workspace:*"
+    "@offensor/arena": "workspace:*",
+    "@offensor/forecast": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",

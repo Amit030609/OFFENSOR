@@ -67,6 +67,15 @@ cohort-gated (no manufactured "industry average").
 
 - Product guide, grades, honest benchmarking and API: [`docs/ARENA.md`](docs/ARENA.md)
 
+## Offensor Forecast (M4 — shipped)
+
+Predictive cyber-risk intelligence, stated honestly: readiness tiers, scenario
+score projections (hold/trend, confidence-rated) and an exposure outlook over
+your own posture history and current evidence. Every projection is labelled a
+projection with its assumption and a disclaimer — never presented as fact.
+
+- Product guide, method and API: [`docs/FORECAST.md`](docs/FORECAST.md)
+
 ## Safety model (non-negotiable)
 
 Offensor operates offensive capability **only** within explicit, signed
@@ -91,9 +100,10 @@ packages/
   proof/             Proof backend: sign/store/verify/score/export evidence
   engine/            Engine: authorised, scoped assessment orchestration (safe reference modules)
   arena/             Arena: continuous validation, posture snapshots, campaigns, honest benchmarking
+  forecast/          Forecast: probabilistic posture projections, exposure outlook, readiness tiers
   design-system/     Offensor brand tokens, fonts, logo, primitives
 services/
-  api/               HTTP gateway: /auth, /assets, /proof/*, /engine/*, /arena/*
+  api/               HTTP gateway: /auth, /assets, /proof/*, /engine/*, /arena/*, /forecast
 apps/
   proof-web/         Offensor Proof customer console (React + Vite SPA)
 docs/
