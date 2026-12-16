@@ -123,6 +123,23 @@ import {
   listAssuranceDocs,
   getAssuranceDoc,
 } from "@offensor/trust";
+import {
+  createEngagement,
+  listEngagements,
+  getEngagement,
+  updateEngagement,
+  advanceEngagement,
+  addMilestone,
+  setMilestoneStatus,
+  addDeliverable,
+  setDeliverableStatus,
+  engagementOverview,
+  type EngagementType,
+  type EngagementStatus,
+  type MilestoneStatus,
+  type DeliverableKind,
+  type DeliverableStatus,
+} from "@offensor/elite";
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
@@ -249,6 +266,10 @@ function complianceResource(orgId: OrgId) {
 
 function trustResource(orgId: OrgId) {
   return { type: "trust" as const, attributes: { orgId } };
+}
+
+function eliteResource(orgId: OrgId) {
+  return { type: "elite" as const, attributes: { orgId } };
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -1260,6 +1281,162 @@ export function buildRouter(services: AppServices): Router {
       const document = await getAssuranceDoc(ctx.auth.tenant, ctx.params.id!);
       if (!document) throw new NotFoundError("assurance document not found");
       return json(200, { document });
+    }),
+  });
+
+  // --- Elite (engagements) -----------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/elite/engagements",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", eliteResource(ctx.auth.orgId));
+      const engagements = await listEngagements(ctx.auth.tenant);
+      return json(200, { engagements });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/elite/engagements",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", eliteResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const engagement = await createEngagement(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          name: reqStr(b, "name"),
+          ...(typeof b.type === "string" ? { type: b.type as EngagementType } : {}),
+          ...(typeof b.clientReference === "string" ? { clientReference: b.clientReference } : {}),
+          ...(typeof b.summary === "string" ? { summary: b.summary } : {}),
+          ...(typeof b.leadUserId === "string" ? { leadUserId: b.leadUserId } : {}),
+          ...(Array.isArray(b.scopeIds) ? { scopeIds: b.scopeIds.filter((s): s is string => typeof s === "string") } : {}),
+        },
+      );
+      return json(201, { engagement });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/elite/engagements/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", eliteResource(ctx.auth.orgId));
+      const overview = await engagementOverview(ctx.auth.tenant, ctx.params.id!);
+      if (!overview) throw new NotFoundError("engagement not found");
+      return json(200, { overview });
+    }),
+  });
+
+  router.add({
+    method: "PATCH",
+    pattern: "/elite/engagements/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", eliteResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const engagement = await updateEngagement(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        {
+          ...(typeof b.name === "string" ? { name: b.name } : {}),
+          ...(typeof b.clientReference === "string" ? { clientReference: b.clientReference } : {}),
+          ...(typeof b.summary === "string" ? { summary: b.summary } : {}),
+          ...(typeof b.leadUserId === "string" || b.leadUserId === null ? { leadUserId: b.leadUserId as string | null } : {}),
+          ...(Array.isArray(b.scopeIds) ? { scopeIds: b.scopeIds.filter((s): s is string => typeof s === "string") } : {}),
+        },
+      );
+      return json(200, { engagement });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/elite/engagements/:id/advance",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", eliteResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const engagement = await advanceEngagement(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        reqStr(b, "status") as EngagementStatus,
+      );
+      return json(200, { engagement });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/elite/engagements/:id/milestones",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", eliteResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const milestone = await addMilestone(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          engagementId: ctx.params.id!,
+          title: reqStr(b, "title"),
+          ...(typeof b.dueAt === "string" ? { dueAt: b.dueAt } : {}),
+        },
+      );
+      return json(201, { milestone });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/elite/milestones/:id/status",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", eliteResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const milestone = await setMilestoneStatus(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        reqStr(b, "status") as MilestoneStatus,
+      );
+      return json(200, { milestone });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/elite/engagements/:id/deliverables",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", eliteResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const deliverable = await addDeliverable(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          engagementId: ctx.params.id!,
+          title: reqStr(b, "title"),
+          ...(typeof b.kind === "string" ? { kind: b.kind as DeliverableKind } : {}),
+          ...(typeof b.summary === "string" ? { summary: b.summary } : {}),
+          ...(Array.isArray(b.evidenceIds) ? { evidenceIds: b.evidenceIds.filter((s): s is string => typeof s === "string") } : {}),
+        },
+      );
+      return json(201, { deliverable });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/elite/deliverables/:id/status",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", eliteResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const deliverable = await setDeliverableStatus(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        reqStr(b, "status") as DeliverableStatus,
+      );
+      return json(200, { deliverable });
     }),
   });
 

@@ -16,6 +16,8 @@ import { EvidenceDetail } from "./screens/proof/EvidenceDetail.js";
 import { Score } from "./screens/proof/Score.js";
 import { Compliance } from "./screens/compliance/Compliance.js";
 import { Trust } from "./screens/trust/Trust.js";
+import { Engagements } from "./screens/elite/Engagements.js";
+import { EngagementDetail } from "./screens/elite/EngagementDetail.js";
 
 const ROUTES: Route[] = [
   { path: "/", render: () => <Overview /> },
@@ -30,6 +32,8 @@ const ROUTES: Route[] = [
   { path: "/proof/score", render: () => <Score /> },
   { path: "/compliance/frameworks", render: () => <Compliance /> },
   { path: "/trust/centre", render: () => <Trust /> },
+  { path: "/elite/engagements", render: () => <Engagements /> },
+  { path: "/elite/engagements/:id", render: (p) => <EngagementDetail id={p.id!} /> },
 ];
 
 function SoonProduct({ which }: { which: string }) {

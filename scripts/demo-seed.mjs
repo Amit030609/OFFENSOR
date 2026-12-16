@@ -27,6 +27,7 @@ const { createCampaign, captureSnapshot } = await import(d("packages/arena/dist/
 const { generateForecast } = await import(d("packages/forecast/dist/index.js"));
 const { adoptFramework, assignControlOwner, captureAssessment } = await import(d("packages/compliance/dist/index.js"));
 const { upsertTrustProfile, acceptRisk, generateAssuranceDoc } = await import(d("packages/trust/dist/index.js"));
+const { createEngagement, advanceEngagement, addMilestone, setMilestoneStatus, addDeliverable } = await import(d("packages/elite/dist/index.js"));
 
 const DEMO = {
   orgName: "Meridian Financial (Demo)",
@@ -268,6 +269,36 @@ async function main() {
   });
   const assurance = await generateAssuranceDoc(pctx, "Meridian — quarterly assurance summary");
   console.log(`[seed]   assurance document ${assurance.id} → score ${assurance.content.score}, ${assurance.content.authorizations.active} active authorisation(s)`);
+
+  // ---- Elite: an expert-led engagement over the authorised scope ------------
+  console.log("[seed] creating an Elite engagement over the authorised scope…");
+  const engagement = await createEngagement(pctx, {
+    name: "Meridian Q4 external penetration test",
+    type: "penetration_test",
+    clientReference: "MRD-ENG-2026-Q4",
+    summary: "Authorised, evidence-backed assessment of the Meridian external banking surface.",
+    leadUserId: user.id,
+    scopeIds: [scope.id],
+  });
+  await advanceEngagement(pctx, engagement.id, "scoping");
+  await advanceEngagement(pctx, engagement.id, "active");
+  const kickoff = await addMilestone(pctx, { engagementId: engagement.id, title: "Kick-off & rules of engagement" });
+  await setMilestoneStatus(pctx, kickoff.id, "done");
+  await addMilestone(pctx, { engagementId: engagement.id, title: "Testing window & evidence capture" });
+  await addMilestone(pctx, { engagementId: engagement.id, title: "Reporting & readout" });
+  await addDeliverable(pctx, {
+    engagementId: engagement.id,
+    title: "Rules of engagement",
+    kind: "roe",
+    summary: "Agreed scope, windows and emergency-stop procedure.",
+  });
+  await addDeliverable(pctx, {
+    engagementId: engagement.id,
+    title: "Draft findings report",
+    kind: "report",
+    summary: "Evidence-backed findings from the authorised assessment run.",
+  });
+  console.log(`[seed]   engagement ${engagement.id} → active, 3 milestones, 2 deliverables`);
 
   console.log("\n[seed] done.");
   console.log(`[seed]   org:   ${org.name}  (${org.id})`);

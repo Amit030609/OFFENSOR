@@ -40,7 +40,7 @@ crypto on Node built-ins. **233 automated tests green** at the time of writing
 | 2 | **Arena** | `@offensor/arena` | `/arena/*` | `apps/console` | ✅ backend+API+tests (10) + console UI |
 | 3 | **Forecast** | `@offensor/forecast` | `/forecast` | `apps/console` | ✅ backend+API+tests (9) + console UI |
 | 4 | **Proof** | `@offensor/proof` | `/proof/*` | `apps/proof-web` + `apps/console` | ✅ backend+API+tests (17+9) + console UI |
-| 5 | **Elite** | — | — | — | ⬜ not started |
+| 5 | **Elite** | `@offensor/elite` | `/elite/*` | `apps/console` | ✅ backend+API+tests (10+API) + console UI |
 | 6 | **Sovereign** | — | — | — | ⬜ not started (architecture only) |
 | 7 | **Labs** | — | — | — | ⬜ not started |
 | 8 | **Trust Centre** | `@offensor/trust` | `/trust/*` | `apps/console` | ✅ backend+API+tests (7+API) + console UI |
@@ -85,7 +85,7 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 | Trust Centre → Engine | Trust Centre reads Engine authorisation scopes (single source of truth) for its authorisations surface ✅ |
 | Trust Centre → Proof | assurance documents snapshot the Offensor Score, evidence totals and framework coverage ✅ |
 | Partners → all | partner org → customer tenants, portfolio roll-ups (org model exists; partner layer pending) ⬜ |
-| Elite → Engine/Proof | engagement planning, deliverables over runs+evidence ⬜ |
+| Elite → Engine/Proof | engagements link authorised scopes; overview rolls up runs→findings; deliverables reference evidence ✅ |
 
 ---
 
@@ -95,7 +95,7 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 - ~~No unified **web console**~~ — ✅ resolved in M5: `apps/console` is one shell over Proof/Engine/Arena/Forecast, wired to the live API.
 - No **public website**, **sign-up/onboarding** UI, or account/subscription administration UI. _(M8)_
 - Compliance Hub (`@offensor/compliance`) and Trust Centre (`@offensor/trust`): ✅ delivered (M6).
-- Elite, Sovereign, Labs, Partners: no domain packages yet. _(M7)_
+- Elite (`@offensor/elite`): ✅ delivered (M7). Sovereign, Labs, Partners: no domain packages yet. _(M7 continuing)_
 - No notification subsystem; no integration/connector framework (boundaries only). _(M8)_
 
 ### UI/UX gaps
