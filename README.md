@@ -107,11 +107,18 @@ services/
 apps/
   proof-web/         Offensor Proof customer console (React + Vite SPA)
 docs/
-  ARCHITECTURE.md    system design & shared models
+  PROOF|ENGINE|ARENA|FORECAST.md   per-product deep-dives
   DECISIONS.md       architecture decision records (ADRs)
-  BACKLOG.md         live backlog + completion register (source of truth for status)
-  SECURITY.md        safety, authorisation & threat model
+  BACKLOG.md         detailed, line-item completion register
 ```
+
+## Master documents (repo root)
+
+- [`OFFENSOR_MASTER_EXECUTION_PLAN.md`](OFFENSOR_MASTER_EXECUTION_PLAN.md) — canonical status, gaps & roadmap
+- [`OFFENSOR_PRODUCT_CATALOG.md`](OFFENSOR_PRODUCT_CATALOG.md) · [`OFFENSOR_ARCHITECTURE.md`](OFFENSOR_ARCHITECTURE.md) · [`OFFENSOR_SECURITY_MODEL.md`](OFFENSOR_SECURITY_MODEL.md)
+- [`OFFENSOR_DESIGN_SYSTEM.md`](OFFENSOR_DESIGN_SYSTEM.md) · [`OFFENSOR_CUSTOMER_JOURNEY.md`](OFFENSOR_CUSTOMER_JOURNEY.md)
+- [`OFFENSOR_TEST_STRATEGY.md`](OFFENSOR_TEST_STRATEGY.md) · [`OFFENSOR_DEPLOYMENT_GUIDE.md`](OFFENSOR_DEPLOYMENT_GUIDE.md) · [`OFFENSOR_COMMERCIAL_READINESS.md`](OFFENSOR_COMMERCIAL_READINESS.md)
+- [`BACKLOG.md`](BACKLOG.md) — top-line status board
 
 ## Development
 
