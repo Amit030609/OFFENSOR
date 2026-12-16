@@ -47,6 +47,17 @@ Private signing keys are envelope-encrypted and never leave the server.
 - Screenshots of the working console: [`docs/screenshots/`](docs/screenshots/)
 - Verify an exported package offline: `node packages/proof/dist/cli/verify.js <package>.json`
 
+## Offensor Engine (M2 — shipped)
+
+The orchestration backbone: authorised, scoped, logged assessment runs across
+the six domains (Discover → Assess → Validate → Prove → Remediate → Retest),
+executing **safe reference modules only** and emitting signed evidence into
+Proof. A deterministic safety kernel enforces the governing authorisation scope
+at creation and before/between every step, with an emergency stop; live
+exploitation is registered but gated.
+
+- Product guide, modules, API and safety kernel: [`docs/ENGINE.md`](docs/ENGINE.md)
+
 ## Safety model (non-negotiable)
 
 Offensor operates offensive capability **only** within explicit, signed
@@ -63,8 +74,18 @@ integrations. See [`docs/SECURITY.md`](docs/SECURITY.md).
 
 ```
 packages/
+  platform-core/     ULID/typed ids, Result, error taxonomy, tenant context
+  data/              Postgres + RLS, migrations, repositories, tenant-db
+  iam/               auth, sessions, RBAC + ABAC, authorize()
+  assets/ audit/     shared asset model; immutable audit log + event bus
   evidence-schema/   offensor.evidence/v1: types, validation, Ed25519 + Merkle (dependency-free crypto)
+  proof/             Proof backend: sign/store/verify/score/export evidence
+  engine/            Engine: authorised, scoped assessment orchestration (safe reference modules)
   design-system/     Offensor brand tokens, fonts, logo, primitives
+services/
+  api/               HTTP gateway: /auth, /assets, /proof/*, /engine/*
+apps/
+  proof-web/         Offensor Proof customer console (React + Vite SPA)
 docs/
   ARCHITECTURE.md    system design & shared models
   DECISIONS.md       architecture decision records (ADRs)

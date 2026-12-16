@@ -103,6 +103,34 @@ importers:
         specifier: ^3.0.5
         version: 3.2.7(@types/node@22.20.8)
 
+  packages/engine:
+    dependencies:
+      '@offensor/assets':
+        specifier: workspace:*
+        version: link:../assets
+      '@offensor/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@offensor/data':
+        specifier: workspace:*
+        version: link:../data
+      '@offensor/evidence-schema':
+        specifier: workspace:*
+        version: link:../evidence-schema
+      '@offensor/platform-core':
+        specifier: workspace:*
+        version: link:../platform-core
+      '@offensor/proof':
+        specifier: workspace:*
+        version: link:../proof
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.7
+        version: 22.20.8
+      vitest:
+        specifier: ^3.0.5
+        version: 3.2.7(@types/node@22.20.8)
+
   packages/evidence-schema:
     dependencies:
       ajv:
@@ -174,6 +202,9 @@ importers:
       '@offensor/data':
         specifier: workspace:*
         version: link:../../packages/data
+      '@offensor/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@offensor/evidence-schema':
         specifier: workspace:*
         version: link:../../packages/evidence-schema

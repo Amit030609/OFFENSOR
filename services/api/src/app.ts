@@ -67,6 +67,22 @@ import type {
   Severity,
   FindingStatus,
 } from "@offensor/evidence-schema";
+import {
+  createScope,
+  approveScope,
+  revokeScope,
+  getScope,
+  listScopes,
+  createRun,
+  getRun,
+  listRuns,
+  requestStop,
+  listSteps,
+  listRunFindings,
+  executeRun,
+  DOMAIN_LABELS,
+  type ScopeTarget,
+} from "@offensor/engine";
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
@@ -173,6 +189,10 @@ function evidenceResource(orgId: OrgId, classification?: Classification) {
     type: "evidence" as const,
     attributes: classification ? { orgId, classification } : { orgId },
   };
+}
+
+function assessmentResource(orgId: OrgId) {
+  return { type: "assessment" as const, attributes: { orgId } };
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -638,6 +658,152 @@ export function buildRouter(services: AppServices): Router {
         filter,
       );
       return json(201, { id, manifest: pkg.manifest, package: pkg, serialized: serializePackage(pkg) });
+    }),
+  });
+
+  // --- Engine: authorisation scopes --------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/engine/scopes",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", assessmentResource(ctx.auth.orgId));
+      const scopes = await listScopes(ctx.auth.tenant);
+      return json(200, { scopes });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/engine/scopes",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", assessmentResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const domains = Array.isArray(b.domains) ? (b.domains as string[]) : [];
+      const targets = Array.isArray(b.targets) ? (b.targets as ScopeTarget[]) : [];
+      const scope = await createScope({ ...ctx.auth.tenant, principal: ctx.auth.principal }, {
+        name: reqStr(b, "name"),
+        domains,
+        targets,
+        ...(typeof b.description === "string" ? { description: b.description } : {}),
+        ...(typeof b.allowAiTesting === "boolean" ? { allowAiTesting: b.allowAiTesting } : {}),
+        ...(typeof b.windowStart === "string" ? { windowStart: b.windowStart } : {}),
+        ...(typeof b.windowEnd === "string" ? { windowEnd: b.windowEnd } : {}),
+      });
+      return json(201, { scope });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/engine/scopes/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", assessmentResource(ctx.auth.orgId));
+      const scope = await getScope(ctx.auth.tenant, ctx.params.id!);
+      if (!scope) throw new NotFoundError("scope not found");
+      return json(200, { scope });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/engine/scopes/:id/approve",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", assessmentResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const approver = typeof b.authorizedBy === "string" && b.authorizedBy.trim() !== ""
+        ? b.authorizedBy
+        : ctx.auth.principal.label;
+      const scope = await approveScope({ ...ctx.auth.tenant, principal: ctx.auth.principal }, ctx.params.id!, approver);
+      return json(200, { scope });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/engine/scopes/:id/revoke",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", assessmentResource(ctx.auth.orgId));
+      const scope = await revokeScope({ ...ctx.auth.tenant, principal: ctx.auth.principal }, ctx.params.id!);
+      return json(200, { scope });
+    }),
+  });
+
+  // --- Engine: assessment runs -------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/engine/runs",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", assessmentResource(ctx.auth.orgId));
+      const runs = await listRuns(ctx.auth.tenant);
+      return json(200, { runs, domains: DOMAIN_LABELS });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/engine/runs",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", assessmentResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const target = asRecord(b.target);
+      const run = await createRun({ ...ctx.auth.tenant, principal: ctx.auth.principal }, {
+        scopeId: reqStr(b, "scopeId"),
+        name: reqStr(b, "name"),
+        domain: reqStr(b, "domain"),
+        target: {
+          identifier: reqStr(target, "identifier"),
+          ...(typeof target.assetId === "string" ? { assetId: target.assetId } : {}),
+          ...(target.metadata && typeof target.metadata === "object"
+            ? { metadata: target.metadata as Record<string, unknown> }
+            : {}),
+        },
+      });
+      return json(201, { run });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/engine/runs/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", assessmentResource(ctx.auth.orgId));
+      const run = await getRun(ctx.auth.tenant, ctx.params.id!);
+      if (!run) throw new NotFoundError("run not found");
+      const [steps, findings] = await Promise.all([
+        listSteps(ctx.auth.tenant, ctx.params.id!),
+        listRunFindings(ctx.auth.tenant, ctx.params.id!),
+      ]);
+      return json(200, { run, steps, findings });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/engine/runs/:id/execute",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "run", assessmentResource(ctx.auth.orgId));
+      const result = await executeRun({ ...ctx.auth.tenant, principal: ctx.auth.principal }, ctx.params.id!);
+      return json(200, result);
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/engine/runs/:id/stop",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", assessmentResource(ctx.auth.orgId));
+      const run = await requestStop({ ...ctx.auth.tenant, principal: ctx.auth.principal }, ctx.params.id!);
+      return json(200, { run });
     }),
   });
 

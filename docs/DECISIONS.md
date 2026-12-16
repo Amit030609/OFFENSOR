@@ -104,3 +104,21 @@ authorization happen server-side. A dependency-free hash router and typed client
 keep the bundle lean.
 Consequences: The browser never holds secrets; the UI is a pure consumer of the
 authorized API.
+
+## ADR-0010 — Engine executes safe reference modules only; live exploitation is gated
+**2026-12-16 · Accepted**
+Context: The Engine is the orchestration/execution backbone across six domains.
+It must demonstrate real, end-to-end assessment and evidence production without
+performing uncontrolled or unauthorised offensive action.
+Decision: Runs execute **only** within an explicit, time-boxed authorisation
+scope, enforced by a single deterministic kernel (`safety.ts`) at creation and
+before/between every step, with an emergency stop re-read from the database each
+step. Modules are **safe reference modules**: pure, read-only analysers of
+declared target metadata that never contact third-party systems. Capabilities
+that would require live exploitation are *registered but gated* — the
+orchestrator records a `gated` step and refuses to execute them; they remain
+behind the authorised-operator integration boundary. Every finding is emitted
+into Proof as a signed `offensor.evidence/v1` record (`source: "engine"`).
+Consequences: The platform shows a complete, tested orchestration + evidence
+pipeline that is honest about its boundaries; no autonomous exploitation,
+persistence or propagation exists in this codebase.
