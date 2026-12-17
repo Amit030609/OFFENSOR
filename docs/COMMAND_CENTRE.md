@@ -1,6 +1,6 @@
 # Offensor Command Centre (M9)
 
-> **Status:** M9.1–M9.3 shipped to `main`; M9.4 (console) implemented and browser-verified, in review.
+> **Status:** ✅ Shipped. M9.1–M9.4 merged to `main` and post-merge-verified (backend, API, console).
 > **Last updated:** 2026-12-17
 
 ## 1. Purpose
@@ -159,7 +159,10 @@ intel stays redacted through the Command Centre exactly as through `/darkwatch/*
 
 ---
 
-### M9.4 — Command Centre console + demo seed + browser review — ✅ IMPLEMENTED
+### M9.4 — Command Centre console + demo seed + browser review — ✅ SHIPPED
+
+**Merged:** PR #19 → `main` merge commit `6191338`. Post-merge verified on `main`: typecheck +
+build clean, full suite **380 passing, 0 failures**.
 
 **Depends on:** M9.3.
 
