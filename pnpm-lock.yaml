@@ -447,6 +447,19 @@ importers:
         specifier: ^3.0.5
         version: 3.2.7(@types/node@22.20.8)
 
+  packages/observability:
+    dependencies:
+      '@offensor/platform-core':
+        specifier: workspace:*
+        version: link:../platform-core
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.7
+        version: 22.20.8
+      vitest:
+        specifier: ^3.0.5
+        version: 3.2.7(@types/node@22.20.8)
+
   packages/partners:
     dependencies:
       '@offensor/audit':
@@ -594,6 +607,9 @@ importers:
       '@offensor/labs':
         specifier: workspace:*
         version: link:../../packages/labs
+      '@offensor/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@offensor/partners':
         specifier: workspace:*
         version: link:../../packages/partners

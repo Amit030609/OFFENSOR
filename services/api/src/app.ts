@@ -261,6 +261,8 @@ import {
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
+import { createLogger, MetricsRegistry, runHealthChecks, type Logger } from "@offensor/observability";
+import { checkDbHealth } from "@offensor/data";
 import { createHash } from "node:crypto";
 import { parseLead, recordLead, allowLead } from "./leads/leads.js";
 
@@ -293,24 +295,32 @@ export interface AppServices {
   sessions: SessionService;
   auth: AuthService;
   bus: EventBus;
+  logger: Logger;
+  metrics: MetricsRegistry;
 }
 
 export interface BuildAppOptions {
   /** PKCS#8 PEM for the session signing key; falls back to env then ephemeral. */
   sessionSigningKeyPem?: string;
+  /** Structured logger; defaults to a JSON stdout logger. */
+  logger?: Logger;
+  /** Metrics registry; a fresh one per app unless supplied. */
+  metrics?: MetricsRegistry;
 }
 
 export function buildServices(options: BuildAppOptions = {}): AppServices {
+  const logger = options.logger ?? createLogger();
+  const metrics = options.metrics ?? new MetricsRegistry();
   const pem = options.sessionSigningKeyPem ?? process.env.OFFENSOR_SESSION_SIGNING_KEY;
   const keys = pem ? keysFromPrivatePem(pem) : generateTokenKeys();
   if (!pem) {
-    console.warn("[api] no OFFENSOR_SESSION_SIGNING_KEY set — using an ephemeral key (dev only)");
+    logger.warn("no OFFENSOR_SESSION_SIGNING_KEY set — using an ephemeral key (dev only)");
   }
   const tokens = new TokenService(keys);
   const sessions = new SessionService(tokens);
   const auth = new AuthService(sessions);
   const bus = new EventBus();
-  return { tokens, sessions, auth, bus };
+  return { tokens, sessions, auth, bus, logger, metrics };
 }
 
 function subjectFor(userId: UserId, orgId: OrgId, role: Role): Subject {
@@ -480,10 +490,47 @@ export function buildRouter(services: AppServices): Router {
   const router = new Router();
 
   // --- public -------------------------------------------------------------
+  // Liveness: the process is up and the event loop is turning. No dependencies.
   router.add({
     method: "GET",
     pattern: "/health",
     handler: () => json(200, { status: "ok", time: new Date().toISOString() }),
+  });
+
+  // Readiness: exercises the real database the app role uses. 200 when ready,
+  // 503 when a required dependency is down — so a load balancer can drain a
+  // node that cannot actually serve. No sensitive detail is returned.
+  router.add({
+    method: "GET",
+    pattern: "/health/ready",
+    handler: async () => {
+      const report = await runHealthChecks([
+        { name: "database", required: true, run: () => checkDbHealth() },
+      ]);
+      const status = report.status === "unavailable" ? 503 : 200;
+      return json(status, report);
+    },
+  });
+
+  // Operational metrics (Prometheus text or JSON). Gated by a static ops token
+  // so a scraper needs no user session; disabled (404) when no token is set, so
+  // metrics are never exposed anonymously by default.
+  router.add({
+    method: "GET",
+    pattern: "/metrics",
+    handler: (ctx) => {
+      const expected = process.env.OFFENSOR_METRICS_TOKEN;
+      if (!expected) return json(404, { error: { code: "not_found", message: "not found" } });
+      const provided = (() => {
+        const h = ctx.headers["authorization"];
+        const v = Array.isArray(h) ? h[0] : h;
+        const m = v ? /^Bearer\s+(.+)$/i.exec(v.trim()) : null;
+        return m ? m[1] : (Array.isArray(ctx.headers["x-metrics-token"]) ? ctx.headers["x-metrics-token"][0] : ctx.headers["x-metrics-token"]);
+      })();
+      if (provided !== expected) return json(401, { error: { code: "unauthenticated", message: "metrics token required" } });
+      if (ctx.query.get("format") === "json") return json(200, services.metrics.snapshot());
+      return { status: 200, body: services.metrics.toPrometheus(), headers: { "content-type": "text/plain; version=0.0.4; charset=utf-8" } };
+    },
   });
 
   // Public website lead intake (demo/contact). Unauthenticated by design: the
@@ -2474,6 +2521,11 @@ export function buildRouter(services: AppServices): Router {
         ctx.params.key!,
         typeof b.since === "string" ? { since: b.since } : {},
       );
+      // Job observability: connector, outcome and counts for each ingest run.
+      ctx.log.info("integration.ingest.ran", {
+        connector: ctx.params.key, status: job.status, simulated: job.simulated, stats: job.stats,
+      });
+      services.metrics.inc("integration_jobs_total", { kind: "ingest", status: job.status });
       return json(200, { job });
     }),
   });
@@ -2654,10 +2706,18 @@ export function buildRouter(services: AppServices): Router {
       const b = ctx.body && typeof ctx.body === "object" ? (ctx.body as Record<string, unknown>) : {};
       const kind = typeof b.kind === "string" && INTEL_BRIEF_KINDS.includes(b.kind)
         ? (b.kind as Brief["kind"]) : "exposure_brief";
+      const t0 = performance.now();
       const brief = await generateBrief(
         { ...ctx.auth.tenant, principal: ctx.auth.principal },
         kind,
       );
+      // AI pipeline observability: outcome, scale and mode of each brief run.
+      ctx.log.info("intel.brief.generated", {
+        kind, modelMode: brief.modelMode, sourceCount: brief.sourceCount,
+        claimCount: brief.claims.length, simulatedOnly: brief.simulatedOnly,
+        durationMs: Math.round(performance.now() - t0),
+      });
+      services.metrics.inc("intel_briefs_generated_total", { kind, mode: brief.modelMode });
       return json(200, { brief });
     }),
   });
@@ -2889,6 +2949,8 @@ export function buildApp(options: BuildAppOptions = {}): { server: Server; servi
   const server = createApiServer({
     router,
     resolveAuth: (token) => resolveAuth(services, token),
+    logger: services.logger,
+    metrics: services.metrics,
   });
   return { server, services };
 }

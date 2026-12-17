@@ -51,3 +51,28 @@ export async function closeAllPools(): Promise<void> {
   pools.clear();
   await Promise.all(open.map((p) => p.end()));
 }
+
+export interface DbHealth {
+  status: "up" | "down";
+  /** Pool saturation, e.g. "2/10 in use". Never includes credentials. */
+  detail: string;
+  latencyMs: number;
+}
+
+/**
+ * Exercise the real application pool with a trivial round-trip. This is the
+ * dependency check behind the readiness endpoint — it proves the database the
+ * app role actually uses is reachable and answering, not merely configured.
+ * Never throws; a failure is reported as `down` with a safe label.
+ */
+export async function checkDbHealth(useTestDb: boolean = isTestEnv()): Promise<DbHealth> {
+  const start = Date.now();
+  try {
+    const pool = getPool("app", useTestDb);
+    await pool.query("SELECT 1");
+    const inUse = pool.totalCount - pool.idleCount;
+    return { status: "up", detail: `${inUse}/${pool.options.max ?? 10} in use`, latencyMs: Date.now() - start };
+  } catch (e) {
+    return { status: "down", detail: e instanceof Error ? e.message : "query failed", latencyMs: Date.now() - start };
+  }
+}

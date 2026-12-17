@@ -7,6 +7,7 @@
 
 import type { OrgId, UserId, Principal, TenantContext } from "@offensor/platform-core";
 import type { Role, Subject } from "@offensor/iam";
+import type { Logger } from "@offensor/observability";
 
 export interface AuthContext {
   principal: Principal;
@@ -27,6 +28,8 @@ export interface RequestContext {
   headers: Readonly<Record<string, string | string[] | undefined>>;
   body: unknown;
   requestId: string;
+  /** Request-scoped logger, pre-bound with requestId (and orgId once authed). */
+  log: Logger;
   /** Present only on authenticated routes. */
   auth?: AuthContext;
 }
