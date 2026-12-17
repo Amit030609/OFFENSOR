@@ -3,20 +3,42 @@ import { Link } from "../site/router.js";
 import { Section, Container, Eyebrow, Button } from "../components/primitives.js";
 import { Check, Shield, Lock, Layers } from "../components/icons.js";
 import { submitLead, type LeadPayload } from "../lib/leads.js";
+import { track } from "../lib/analytics.js";
 
-const INTERESTS: { value: string; label: string }[] = [
-  { value: "platform", label: "The platform overall" },
-  { value: "proof", label: "Proof — signed evidence" },
-  { value: "engine", label: "Engine — assessment" },
-  { value: "arena", label: "Arena — continuous validation" },
-  { value: "compliance", label: "Compliance Hub" },
-  { value: "trust", label: "Trust Centre" },
-  { value: "darkwatch", label: "DarkWatch — exposure" },
-  { value: "sovereign", label: "Sovereign deployment" },
-  { value: "partners", label: "Partner / MSSP delivery" },
-  { value: "command", label: "Command Centre" },
-  { value: "partnership", label: "A partnership conversation" },
-  { value: "other", label: "Something else" },
+const INTEREST_GROUPS: { label: string; options: { value: string; label: string }[] }[] = [
+  {
+    label: "By outcome",
+    options: [
+      { value: "continuous-validation", label: "Continuous security validation" },
+      { value: "provable-compliance", label: "Provable, audit-ready compliance" },
+      { value: "exposure-management", label: "Continuous exposure management" },
+      { value: "offensive-assessment", label: "Authorised offensive assessment" },
+      { value: "unified-command", label: "One security operating picture" },
+      { value: "ai-security", label: "Security for AI systems" },
+    ],
+  },
+  {
+    label: "By product",
+    options: [
+      { value: "platform", label: "The platform overall" },
+      { value: "proof", label: "Proof — signed evidence" },
+      { value: "engine", label: "Engine — assessment" },
+      { value: "arena", label: "Arena — continuous validation" },
+      { value: "compliance", label: "Compliance Hub" },
+      { value: "trust", label: "Trust Centre" },
+      { value: "darkwatch", label: "DarkWatch — exposure" },
+      { value: "command", label: "Command Centre" },
+    ],
+  },
+  {
+    label: "Delivery & other",
+    options: [
+      { value: "sovereign", label: "Sovereign deployment" },
+      { value: "partners", label: "Partner / MSSP delivery" },
+      { value: "partnership", label: "A partnership conversation" },
+      { value: "other", label: "Something else" },
+    ],
+  },
 ];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -71,6 +93,7 @@ export function Contact() {
     const res = await submitLead(payload);
     if (res.ok) {
       setState("success");
+      track("demo_request_submitted", values.interest ? { interest: values.interest } : undefined);
     } else {
       setState("error");
       setBanner(res.error ?? "Something went wrong. Please try again.");
@@ -87,12 +110,26 @@ export function Contact() {
               <span aria-hidden="true">/</span>
               <span>Request a demo</span>
             </div>
-            <Eyebrow>Talk to us</Eyebrow>
+            <Eyebrow>Request a demo</Eyebrow>
             <h1>See provable security in a working platform.</h1>
             <p className="phero__lead">
               Tell us a little about your environment and what you're trying to achieve. We'll arrange a guided
               walkthrough tailored to you — enterprise, government, sovereign or partner delivery.
             </p>
+            <ol className="demo-steps" aria-label="What happens next">
+              <li>
+                <span className="demo-steps__n">01</span>
+                <span className="demo-steps__t">You tell us about your environment and goals.</span>
+              </li>
+              <li>
+                <span className="demo-steps__n">02</span>
+                <span className="demo-steps__t">We tailor a live walkthrough of the real platform.</span>
+              </li>
+              <li>
+                <span className="demo-steps__n">03</span>
+                <span className="demo-steps__t">You get a straight answer on fit — shipped and roadmap.</span>
+              </li>
+            </ol>
           </div>
         </Container>
       </section>
@@ -193,10 +230,14 @@ export function Contact() {
                   <label htmlFor="interest">What are you most interested in?</label>
                   <select id="interest" name="interest" value={values.interest} onChange={(e) => set("interest", e.target.value)}>
                     <option value="">Select an area (optional)</option>
-                    {INTERESTS.map((i) => (
-                      <option key={i.value} value={i.value}>
-                        {i.label}
-                      </option>
+                    {INTEREST_GROUPS.map((g) => (
+                      <optgroup key={g.label} label={g.label}>
+                        {g.options.map((i) => (
+                          <option key={i.value} value={i.value}>
+                            {i.label}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
                 </div>

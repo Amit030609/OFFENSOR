@@ -68,6 +68,13 @@
 .panel__body .partner-ref { font-size: 0.85rem; color: #c3c8d0; }
 .panel__body .partner-ref:hover { color: #fff; }
 
+/* ---- Demo "what happens next" steps (contact hero) ------------------------ */
+.demo-steps { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; max-width: 760px; }
+.demo-steps li { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding-top: 16px; border-top: 1px solid var(--w-line-dark, rgba(255,255,255,0.12)); }
+.demo-steps__n { font-family: var(--ofs-font-mono); font-size: 0.8rem; color: var(--ofs-iron); letter-spacing: 0.08em; }
+.demo-steps__t { font-size: var(--w-fs-sm); color: #c3c8d0; line-height: 1.45; }
+@media (max-width: 720px) { .demo-steps { grid-template-columns: 1fr; gap: 12px; } }
+
 /* ---- Editorial pull statement ---------------------------------------------- */
 .pull {
   font-size: clamp(1.5rem, 1rem + 2.1vw, 2.6rem);

@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import { App } from "./App.js";
 import { matchRoute, allPaths } from "./site/routes.js";
 import { SITE } from "./content/site.js";
+import { structuredData } from "./site/structured-data.js";
 
 export { allPaths };
 
@@ -30,6 +31,8 @@ export function render(url: string): { html: string; head: string } {
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(title)}" />`,
     `<meta name="twitter:description" content="${esc(description)}" />`,
+    `<meta name="robots" content="index, follow, max-image-preview:large" />`,
+    structuredData(path),
   ].join("\n    ");
 
   const html = renderToString(

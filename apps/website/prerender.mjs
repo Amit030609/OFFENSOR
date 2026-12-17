@@ -46,11 +46,18 @@ console.log("  prerendered 404.html");
 
 // sitemap.xml
 const now = new Date().toISOString().slice(0, 10);
+function priorityFor(p) {
+  if (p === "/") return "1.0";
+  if (p === "/platform" || p === "/contact") return "0.9";
+  // Top-level hubs and headline pages.
+  if (["/solutions", "/industries", "/technology", "/ai", "/security", "/integrations", "/partners", "/resources", "/company"].includes(p)) return "0.8";
+  // Detail pages (products, individual solutions and industries).
+  return "0.7";
+}
 const urls = paths
   .map((p) => {
     const loc = `${BASE_URL}${p === "/" ? "" : p}`;
-    const priority = p === "/" ? "1.0" : p === "/platform" ? "0.9" : "0.7";
-    return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${now}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
+    return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${now}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>${priorityFor(p)}</priority>\n  </url>`;
   })
   .join("\n");
 writeFileSync(

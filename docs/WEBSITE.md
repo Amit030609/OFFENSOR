@@ -1,9 +1,12 @@
 # Offensor — Public Website (`apps/website`)
 
-_Status: W1 shipped — foundation, homepage, platform overview, all twelve product
-pages, and a working contact/demo form with a real backend. Further page families
-(solutions, industries, sovereign/government, trust centre, resources, corporate)
-are tracked as W3–W6._
+_Status: W1–W6 shipped — foundation, homepage, platform overview, all twelve
+product pages, solutions, industries, technology, AI, security & trust,
+integrations, partners, resources and company pages, a working contact/demo form
+with a real backend, plus SEO/structured data, accessibility and analytics
+readiness. 35 prerendered routes. Production deployment remains blocked on
+Cloudflare credentials and the GitHub default-branch switch (tracked separately
+in `docs/DEPLOYMENT_BLOCKERS.md`)._
 
 The public website is the brand and commercial front door for the Offensor
 platform. It is a **static, prerendered** site: premium and fast, crawlable by
@@ -36,14 +39,56 @@ search engines, and built entirely on the real `@offensor/design-system` brand
   stated on the product, never hidden. A unit test asserts all twelve are present
   and complete.
 
-## Pages (W1)
+## Page inventory (W1–W6 — 35 prerendered routes)
 
 | Route | Page |
 | --- | --- |
 | `/` | Homepage — hero, positioning, the twelve-product ecosystem, differentiators, the six assessment domains, Command Centre, CTA |
 | `/platform` | Platform overview — shared foundations, architecture, all products, security model, domains |
-| `/products/<key>` | One page per product (12), data-driven: capabilities, integrations, honest scope, related products |
-| `/contact` | Request-a-demo / contact journey with a working, validated form |
+| `/products/<key>` | One page per product (12), storytelling: problem → how → differentiation → value |
+| `/solutions` + `/solutions/<slug>` | Solutions hub + 6 outcome pages (continuous validation, provable compliance, exposure management, offensive assessment, unified command, AI security) |
+| `/industries` + `/industries/<slug>` | Industries hub + 5 sector pages (financial services, government, critical infrastructure, healthcare, technology & SaaS) |
+| `/technology` | Technology & architecture deep-dive (foundations, RLS, RBAC/ABAC, signed evidence, safety kernel, audit) |
+| `/ai` | AI capabilities — scope-gated assessment surface + disciplined internal use; explicit "what we don't claim" |
+| `/security` | Security & trust — how customer data is protected; responsible disclosure; no claimed certifications |
+| `/integrations` | Integrations — shipped extension points vs. awaiting-credentials vs. planned; no fabricated logos |
+| `/partners` | Partners & MSSP — multi-customer delivery; honest about the forming commercial programme |
+| `/resources` | Resources — an evaluation hub linking only to real pages; "verify it yourself" on signed evidence |
+| `/company` | Company — mission and principles; no fabricated headcount, funding, customers or certifications |
+| `/contact` | Request-a-demo journey with a working, validated form and a "what happens next" sequence |
+
+Solutions and industries are content-driven (`src/content/solutions.ts`,
+`src/content/industries.ts`); every product reference maps to a shipped product,
+and a unit test enforces that. The approved visual language and component
+inventory are documented in [`WEB_DESIGN_SYSTEM.md`](./WEB_DESIGN_SYSTEM.md).
+
+## SEO, structured data & analytics
+
+- **Per-route meta** — title, description, canonical, Open Graph/Twitter and a
+  `robots` directive are emitted at build time and kept in step on client nav.
+- **JSON-LD structured data** (`src/site/structured-data.ts`) — an
+  `Organization` + `WebSite` graph on every page, plus a `BreadcrumbList` on
+  nested pages. It invents nothing (no ratings, social profiles or addresses)
+  and is HTML-escaped so the payload cannot break out of its `<script>` tag.
+- **Sitemap** — all 35 routes with priorities reflecting the IA (home 1.0;
+  platform and contact 0.9; hubs 0.8; detail pages 0.7).
+- **Analytics readiness** (`src/lib/analytics.ts`) — a privacy-respecting,
+  provider-agnostic event queue that sets **no cookies** and ships **no
+  third-party tracker**. It records `page_view` and `demo_request_submitted`
+  into `window.dataLayer` / an in-memory buffer, ready to connect to a real
+  provider later without touching page code. No personal data is captured.
+
+## Accessibility & performance
+
+- One `<h1>` per page; semantic headings; labelled form fields; `aria-current`,
+  `aria-expanded`, and an accessible mega-menu and mobile nav.
+- A skip link, visible `:focus-visible` outlines, and `prefers-reduced-motion`
+  handling (animations and the scroll-reveal collapse to instant).
+- Decorative SVG is `aria-hidden`; diagrams carry `role="img"` + `aria-label`.
+- Static, prerendered HTML with a dependency-free component set — fast first
+  paint, no runtime UI framework beyond React hydration.
+- An internal-link integrity check (run at QA) confirms zero dead internal
+  links across all prerendered pages.
 
 ## The contact/demo form is real
 

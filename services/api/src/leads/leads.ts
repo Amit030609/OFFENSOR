@@ -24,6 +24,13 @@ export const LEAD_INTERESTS = [
   "partners",
   "darkwatch",
   "command",
+  // Outcome-oriented interests, mirroring the website's solution slugs.
+  "continuous-validation",
+  "provable-compliance",
+  "exposure-management",
+  "offensive-assessment",
+  "unified-command",
+  "ai-security",
   "partnership",
   "other",
 ] as const;

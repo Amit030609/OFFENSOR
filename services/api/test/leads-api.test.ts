@@ -105,6 +105,13 @@ describe("POST /leads — public website intake", () => {
     expect(rows[0]!.interest).toBeNull();
   });
 
+  it("accepts an outcome-oriented interest value from the demo form", async () => {
+    const res = await post({ name: "Outcome Buyer", email: "ob@example.com", interest: "continuous-validation", consent: true });
+    expect(res.status).toBe(202);
+    const rows = await withAdmin((db) => db.query<{ interest: string | null }>("SELECT interest FROM website_leads"));
+    expect(rows[0]!.interest).toBe("continuous-validation");
+  });
+
   it("silently accepts a honeypot hit without persisting", async () => {
     const res = await post({
       name: "Spam Bot",

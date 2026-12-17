@@ -3,6 +3,7 @@ import { LocationProvider, useLocation } from "./site/router.js";
 import { Shell } from "./components/Shell.js";
 import { matchRoute } from "./site/routes.js";
 import { SITE } from "./content/site.js";
+import { trackPageview } from "./lib/analytics.js";
 
 function Routed() {
   const { path } = useLocation();
@@ -25,6 +26,7 @@ function Routed() {
     if (desc) desc.setAttribute("content", route.meta.description);
     const canonical = setMeta('link[rel="canonical"]', "href", `${SITE.baseUrl}${path === "/" ? "" : path}`);
     canonical.setAttribute("rel", "canonical");
+    trackPageview(path);
   }, [path, route]);
 
   return <Shell>{route.element}</Shell>;
