@@ -454,6 +454,36 @@ export interface IntegrationsOverview {
   generatedAt: string;
 }
 
+// ---- AI threat-intelligence (M8.4) ----------------------------------------
+export type ClaimType = "source_fact" | "correlated_indicator" | "inference" | "hypothesis";
+export type ModelMode = "deterministic" | "model_assisted";
+export type ModelProviderStatus = "not_configured" | "awaiting_credentials" | "configured" | "error" | "disabled";
+export interface SourceRef { product: "darkwatch" | "integrations"; recordId: string; label: string; simulated: boolean }
+export interface AttckMapping { techniqueId: string; name: string; tactic: string; rationale: string; confidence: Confidence }
+export interface Claim {
+  id: string; type: ClaimType; statement: string; confidence: Confidence;
+  citations: SourceRef[]; attck: AttckMapping[];
+}
+export interface Correlation { key: string; kind: string; sources: SourceRef[]; severity: Severity; summary: string }
+export interface AttckCoverageEntry { techniqueId: string; name: string; tactic: string; claimCount: number; confidence: Confidence }
+export interface Brief {
+  id: string; kind: "exposure_brief" | "correlation_brief"; title: string; modelMode: ModelMode;
+  narrative: string; claims: Claim[]; correlations: Correlation[]; attckCoverage: AttckCoverageEntry[];
+  sourceCount: number; simulatedOnly: boolean; disclaimer: string; modelProviderNote: string; generatedAt: string;
+}
+export interface BriefSummary {
+  id: string; kind: Brief["kind"]; title: string; modelMode: ModelMode;
+  sourceCount: number; simulatedOnly: boolean; generatedBy?: string; createdAt: string;
+}
+export interface ModelProviderView {
+  providerKey: string; name: string; summary: string; requiresCredentials: boolean; note: string;
+  status: ModelProviderStatus; credentialsProvisioned: boolean; available: boolean;
+}
+export interface IntelOverview {
+  engine: "deterministic"; modelProviders: ModelProviderView[]; modelAssistAvailable: boolean;
+  recentBriefs: BriefSummary[]; briefCount: number; note: string;
+}
+
 // ---- Command Centre (M9) --------------------------------------------------
 export type CommandProductKey =
   | "proof" | "engine" | "arena" | "forecast" | "compliance"
@@ -710,6 +740,26 @@ export const api = {
     const qs = q.toString();
     return request<{ findings: IntegrationFindingsPage }>("GET", `/integrations/findings${qs ? `?${qs}` : ""}`);
   },
+
+  // AI threat-intelligence (M8.4)
+  intelOverview: () => request<{ overview: IntelOverview }>("GET", "/intel/overview"),
+  intelProviders: () => request<{ providers: ModelProviderView[] }>("GET", "/intel/providers"),
+  configureIntelProvider: (key: string) =>
+    request<{ provider: ModelProviderView }>("POST", `/intel/providers/${encodeURIComponent(key)}/configure`),
+  provisionIntelProvider: (key: string, credentialRef: string) =>
+    request<{ provider: ModelProviderView }>("POST", `/intel/providers/${encodeURIComponent(key)}/provision`, { body: { credentialRef } }),
+  disableIntelProvider: (key: string) =>
+    request<{ disabled: boolean }>("POST", `/intel/providers/${encodeURIComponent(key)}/disable`),
+  intelBriefs: (filter: { kind?: Brief["kind"]; limit?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (filter.kind) q.set("kind", filter.kind);
+    if (filter.limit !== undefined) q.set("limit", String(filter.limit));
+    const qs = q.toString();
+    return request<{ briefs: BriefSummary[] }>("GET", `/intel/briefs${qs ? `?${qs}` : ""}`);
+  },
+  generateBrief: (kind: Brief["kind"] = "exposure_brief") =>
+    request<{ brief: Brief }>("POST", "/intel/briefs", { body: { kind } }),
+  intelBrief: (id: string) => request<{ brief: Brief }>("GET", `/intel/briefs/${encodeURIComponent(id)}`),
 
   // command centre (M9)
   commandOverview: (view?: "executive" | "technical") =>

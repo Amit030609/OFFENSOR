@@ -49,6 +49,7 @@ crypto on Node built-ins. **233 automated tests green** at the time of writing
 | 11 | **DarkWatch** | `@offensor/darkwatch` | `/darkwatch/*` | `apps/console` | ✅ backend+API+tests (22+5) + console UI (4 screens). Lawful provider framework (11 licensed + simulated demo); real providers awaiting credentials, demo data flagged; no cleartext creds; ADR-014 |
 | 12 | **Command Centre** | `@offensor/command` | `/command/*` | `apps/console` | ✅ M9: read-only composition over every product — unified overview (exec⇄technical), consolidated findings, transparent risk prioritisation, cross-product search, persisted real-event notifications + append-only remediation tracking. backend+API+tests (14+7) + console UI (6 screens); migration 0015 (RLS-forced); reuses each product's read model, invents no data. See `docs/COMMAND_CENTRE.md` |
 | — | **Integration framework** | `@offensor/integrations` | `/integrations/*` | `apps/console` | ✅ M8.3: unified connector registry (16 real + simulated demo), adapter SDK, isolated gateway (operational-gate, hard timeout, error containment), job orchestrator (ingest/dispatch + append-only event log), results normalisation + findings de-dup. backend+API+tests (26) + console UI (3 screens: Marketplace, Ingested findings, Activity); migration 0017 (RLS-forced). Real connectors `awaiting_credentials` until an operator provisions them; no secrets stored (opaque `credential_ref` only); gateway refuses non-operational connectors; demo data flagged. See `docs/INTEGRATIONS.md` |
+| — | **AI threat intel** | `@offensor/intel-ai` | `/intel/*` | `apps/console` | ✅ M8.4: epistemically honest threat-intel layer. **Deterministic** engine over real DarkWatch intel + integration findings → typed, cited claims (`source_fact`/`correlated_indicator`/`inference`/`hypothesis`), cross-source correlations, MITRE ATT&CK mapping (inference-only) and conservative hypotheses — never fabricating facts, sources, attribution or certainty. Optional model provider (Anthropic/OpenAI/Azure/Bedrock/Vertex) is `awaiting_credentials` until an operator provisions an opaque handle; a model only re-narrates, never changes a finding. backend+API+tests (19+6) + console UI (2 screens: Briefs, Model providers); migration 0018 (RLS-forced, briefs append-only). See `docs/AI_THREAT_INTEL.md` |
 
 ### Security domains (assessment coverage, via Engine safe modules)
 Web & API ✅ · Identity & Cloud ✅ · AI Agents ✅ (scope-gated) · Quantum
@@ -92,7 +93,8 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 | Labs → Engine/Proof | advisories keyed to Engine assessment domains; may cite the org's own signed Proof evidence ✅ |
 | Sovereign → platform | governs residency/deployment declarations, flags out-of-region subprocessors, renders a deployment config artifact (honest: declared/attested, not enforced here) ✅ |
 | DarkWatch → Partners | `darkwatch` is a delegatable product; customers grant partners revocable, audited read access under the same delegation model ✅ |
-| DarkWatch → Command Centre | exposure findings feed the unified org risk view via the Command Centre's consolidated findings, risk prioritisation and posture panels ✅ (M9). AI-assisted cross-product correlation (exposure ↔ Engine finding ↔ Proof evidence) remains deferred to the AI threat-intel layer ⬜ |
+| DarkWatch → Command Centre | exposure findings feed the unified org risk view via the Command Centre's consolidated findings, risk prioritisation and posture panels ✅ (M9). |
+| DarkWatch + Integrations → AI threat intel | the AI threat-intel layer correlates exposure intelligence and normalised integration findings into typed, cited briefs with MITRE ATT&CK mapping ✅ (M8.4) — deterministically, never fabricating |
 
 ---
 
@@ -119,7 +121,7 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 - No **sign-up/onboarding** UI, or account/subscription administration UI. _(M8)_
 - Compliance Hub (`@offensor/compliance`) and Trust Centre (`@offensor/trust`): ✅ delivered (M6).
 - Elite (`@offensor/elite`), Labs (`@offensor/labs`), Sovereign (`@offensor/sovereign`) and Partners (`@offensor/partners`): ✅ delivered (M7 complete — all four products backend+API+console+tests).
-- ~~No notification subsystem~~ — ✅ delivered (M9.2: persisted real-event notifications). ~~No integration/connector framework~~ — ✅ delivered (M8.3: `@offensor/integrations` — registry, gateway, orchestrator, normalisation, de-dup, marketplace). _(M8)_
+- ~~No notification subsystem~~ — ✅ delivered (M9.2: persisted real-event notifications). ~~No integration/connector framework~~ — ✅ delivered (M8.3: `@offensor/integrations` — registry, gateway, orchestrator, normalisation, de-dup, marketplace). ~~No AI threat-intelligence layer~~ — ✅ delivered (M8.4: `@offensor/intel-ai` — deterministic, typed+cited briefs, cross-source correlation, MITRE ATT&CK mapping, optional awaiting-credentials model provider; never fabricates). _(M8)_
 
 ### UI/UX gaps
 - ~~Single product console; no shared shell / product switcher~~ — ✅ resolved in M5. Still outstanding: global search, command palette, notifications centre, an org *switcher* for multi-org users. _(M8)_

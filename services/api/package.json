@@ -39,6 +39,7 @@
     "@offensor/partners": "workspace:*",
     "@offensor/darkwatch": "workspace:*",
     "@offensor/integrations": "workspace:*",
+    "@offensor/intel-ai": "workspace:*",
     "@offensor/command": "workspace:*"
   },
   "devDependencies": {

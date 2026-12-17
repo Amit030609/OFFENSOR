@@ -400,6 +400,31 @@ importers:
         specifier: ^3.0.5
         version: 3.2.7(@types/node@22.20.8)
 
+  packages/intel-ai:
+    dependencies:
+      '@offensor/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@offensor/darkwatch':
+        specifier: workspace:*
+        version: link:../darkwatch
+      '@offensor/data':
+        specifier: workspace:*
+        version: link:../data
+      '@offensor/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@offensor/platform-core':
+        specifier: workspace:*
+        version: link:../platform-core
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.7
+        version: 22.20.8
+      vitest:
+        specifier: ^3.0.5
+        version: 3.2.7(@types/node@22.20.8)
+
   packages/labs:
     dependencies:
       '@offensor/audit':
@@ -563,6 +588,9 @@ importers:
       '@offensor/integrations':
         specifier: workspace:*
         version: link:../../packages/integrations
+      '@offensor/intel-ai':
+        specifier: workspace:*
+        version: link:../../packages/intel-ai
       '@offensor/labs':
         specifier: workspace:*
         version: link:../../packages/labs

@@ -25,6 +25,8 @@ import { PartnerAccess } from "./screens/partners/PartnerAccess.js";
 import { Marketplace as IntegrationsMarketplace } from "./screens/integrations/Marketplace.js";
 import { Findings as IntegrationsFindings } from "./screens/integrations/Findings.js";
 import { Jobs as IntegrationsJobs } from "./screens/integrations/Jobs.js";
+import { Briefs as IntelBriefs } from "./screens/intel/Briefs.js";
+import { Providers as IntelProviders } from "./screens/intel/Providers.js";
 import { Dashboard as DarkwatchDashboard } from "./screens/darkwatch/Dashboard.js";
 import { Monitoring as DarkwatchMonitoring } from "./screens/darkwatch/Monitoring.js";
 import { Intelligence as DarkwatchIntelligence } from "./screens/darkwatch/Intelligence.js";
@@ -64,6 +66,8 @@ const ROUTES: Route[] = [
   { path: "/integrations", render: () => <IntegrationsMarketplace /> },
   { path: "/integrations/findings", render: () => <IntegrationsFindings /> },
   { path: "/integrations/jobs", render: () => <IntegrationsJobs /> },
+  { path: "/intel", render: () => <IntelBriefs /> },
+  { path: "/intel/providers", render: () => <IntelProviders /> },
   { path: "/darkwatch", render: () => <DarkwatchDashboard /> },
   { path: "/darkwatch/monitoring", render: () => <DarkwatchMonitoring /> },
   { path: "/darkwatch/intel", render: () => <DarkwatchIntelligence /> },

@@ -1,0 +1,25 @@
+{
+  "name": "@offensor/intel-ai",
+  "version": "0.1.0",
+  "description": "Offensor AI threat-intelligence layer: cited, typed summarisation and correlation of the exposure and findings Offensor already holds, with MITRE ATT&CK mapping and strict separation of source-fact, correlated-indicator, inference and hypothesis. The shipped analysis engine is deterministic and never fabricates; an optional model provider is awaiting-credentials until provisioned.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "private": true,
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@offensor/platform-core": "workspace:*",
+    "@offensor/data": "workspace:*",
+    "@offensor/audit": "workspace:*",
+    "@offensor/darkwatch": "workspace:*",
+    "@offensor/integrations": "workspace:*"
+  },
+  "devDependencies": { "@types/node": "^22.10.7", "vitest": "^3.0.5" }
+}

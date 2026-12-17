@@ -33,6 +33,7 @@ const { upsertResidencyProfile, addProcessingRecord, addSubprocessor } = await i
 const { requestPartnerLink, approvePartnerLink, grantDelegation } = await import(d("packages/partners/dist/index.js"));
 const { createMonitor, connectProvider, runCollection, listIntel, openCase, recordResponseAction, setCaseStatus } = await import(d("packages/darkwatch/dist/index.js"));
 const { connectConnector: connectIntegration, provisionCredentials: provisionIntegration, runIngestJob } = await import(d("packages/integrations/dist/index.js"));
+const { generateBrief, configureModelProvider, provisionModelCredentials } = await import(d("packages/intel-ai/dist/index.js"));
 const { syncNotifications, createRemediation, updateRemediationStatus } = await import(d("packages/command/dist/index.js"));
 
 const DEMO = {
@@ -467,6 +468,17 @@ async function main() {
   await provisionIntegration(pctx, "splunk", "secretmanager://offensor/demo/splunk#v1");
   await connectIntegration(pctx, "jira");
   console.log("[seed]   splunk provisioned (operational), jira awaiting credentials");
+
+  // ---- AI threat intel: a deterministic brief over the real signals --------
+  console.log("[seed] generating a deterministic threat-intelligence brief…");
+  const expBrief = await generateBrief(pctx, "exposure_brief");
+  console.log(`[seed]   exposure brief ${expBrief.id} → ${expBrief.modelMode}, ${expBrief.claims.length} claims from ${expBrief.sourceCount} sources`);
+  const corrBrief = await generateBrief(pctx, "correlation_brief");
+  console.log(`[seed]   correlation brief ${corrBrief.id} → ${corrBrief.correlations.length} correlation(s)`);
+  // Record a model provider awaiting credentials, so the console shows the
+  // honest boundary (connected, not yet live — findings stay deterministic).
+  await configureModelProvider(pctx, "anthropic");
+  console.log("[seed]   model provider 'anthropic' → awaiting credentials (optional re-narration only)");
 
   // ---- Command Centre: reconcile alerts + track a remediation --------------
   console.log("[seed] reconciling Command Centre alerts + opening a remediation item…");
