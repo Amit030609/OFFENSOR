@@ -1,6 +1,6 @@
 # Offensor — Master Execution Plan
 
-_Last updated: 2026-12-16 · Canonical status source for the Offensor platform._
+_Last updated: 2026-12-17 · Canonical status source for the Offensor platform._
 
 This document is the single truthful record of what Offensor **is today**, what
 it **must become**, and the **prioritised, acceptance-gated roadmap** to get
@@ -46,6 +46,7 @@ crypto on Node built-ins. **233 automated tests green** at the time of writing
 | 8 | **Trust Centre** | `@offensor/trust` | `/trust/*` | `apps/console` | ✅ backend+API+tests (7+API) + console UI |
 | 9 | **Compliance Hub** | `@offensor/compliance` | `/compliance/*` | `apps/console` | ✅ backend+API+tests (12+API) + console UI |
 | 10 | **Partners** | `@offensor/partners` | `/partners/*` | `apps/console` | ✅ backend+API+tests (19+8) + console UI (portfolio + customer-controlled delegation; no RLS bypass) |
+| 11 | **DarkWatch** | `@offensor/darkwatch` | `/darkwatch/*` | `apps/console` | ✅ backend+API+tests (22+5) + console UI (4 screens). Lawful provider framework (11 licensed + simulated demo); real providers awaiting credentials, demo data flagged; no cleartext creds; ADR-014 |
 
 ### Security domains (assessment coverage, via Engine safe modules)
 Web & API ✅ · Identity & Cloud ✅ · AI Agents ✅ (scope-gated) · Quantum
@@ -88,6 +89,8 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 | Elite → Engine/Proof | engagements link authorised scopes; overview rolls up runs→findings; deliverables reference evidence ✅ |
 | Labs → Engine/Proof | advisories keyed to Engine assessment domains; may cite the org's own signed Proof evidence ✅ |
 | Sovereign → platform | governs residency/deployment declarations, flags out-of-region subprocessors, renders a deployment config artifact (honest: declared/attested, not enforced here) ✅ |
+| DarkWatch → Partners | `darkwatch` is a delegatable product; customers grant partners revocable, audited read access under the same delegation model ✅ |
+| DarkWatch → Command Centre | exposure findings feed the unified org risk view; deep cross-product correlation (exposure ↔ Engine finding ↔ Proof evidence) deferred to M9 (not claimed) ⬜ |
 
 ---
 

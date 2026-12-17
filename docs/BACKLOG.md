@@ -7,7 +7,7 @@ cannot be genuinely stood up here is marked 🚧 Blocked, never Done.
 
 Status legend: ✅ Done · 🟡 In progress · ⬜ Not started · 🚧 Blocked (needs infra/creds)
 
-_Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **233 tests** green (+ full Playwright customer-journey E2E)_
+_Last updated: 2026-12-17 · whole monorepo gate: typecheck + build + **359 tests** green (+ full Playwright customer-journey E2E)_
 
 ## M0 — Shared foundations
 | Item | Status | Notes |
@@ -119,6 +119,23 @@ _Last updated: 2026-12-16 · whole monorepo gate: typecheck + build + **233 test
 | Labs research → product workflow | ✅ | M7 `@offensor/labs`; advisories grounded in signed evidence |
 | Partners portfolio + customer-controlled delegation | ✅ | M7 `@offensor/partners`; consent-scoped portfolio, revocable delegations, no RLS bypass (ADR-0019) |
 | Ecosystem integration + E2E tests | 🚧 | per-product E2E + demo seed green; cross-product journey E2E pending (M8) |
+
+## M8 — DarkWatch (external threat intelligence) & beyond
+| Item | Status | Notes |
+|---|---|---|
+| DarkWatch data model + RLS (migration 0014) | ✅ | M8.1; 5 tenant tables ENABLE+FORCE RLS; append-only case events (deny_mutation) |
+| DarkWatch domain (`@offensor/darkwatch`) | ✅ | M8.1; monitors, provider state, intel ingest/redact, collection, cases, dashboard (22 tests) |
+| Provider-adapter SDK + catalogue | ✅ | M8.1; `simulated_demo` + 11 real licensed providers as descriptors (ADR-014) |
+| Honest provider boundary (awaiting-credentials) | ✅ | M8.1/8.2; real providers never `connected` without creds; demo data flagged `simulated` |
+| No-cleartext-credentials + severity≠confidence | ✅ | M8.1; `sanitiseIndicators` refuses secrets; distinct fields/columns (tested) |
+| DarkWatch API (17 routes) + RBAC | ✅ | M8.2; auth/RBAC/ABAC/audit; provider connect = manage; sensitive redaction server-side (5 API tests) |
+| DarkWatch console (4 screens, desktop+mobile) | ✅ | M8.2; dashboard, monitoring, intelligence, cases & response; demo-data labelled; visual review 21–24 |
+| DarkWatch in demo seed + Partners delegation | ✅ | M8.2; Meridian monitors + simulated collection + contained case; `darkwatch` delegatable product |
+| Licensed intelligence provider integrations (live) | 🚧 | Needs provider credentials + commercial agreements; boundary + fixtures in place |
+| AI threat-intelligence layer (cited, no fabrication) | ⬜ | M8.4 / M11 |
+| Unified Command Centre (cross-product correlation) | ⬜ | M9 |
+| CTEM + External Attack Surface continuous monitoring | ⬜ | M10 (commercial wedge with DarkWatch) |
+| Notifications / alert delivery (email/webhook/SIEM) | ⬜ | M8.5+ |
 
 ## Blocked (needs infrastructure / credentials / authorisation)
 | Item | Needs |

@@ -13,7 +13,7 @@ import { relTime, shortId, titleCase } from "../../format.js";
 
 const LINK_BADGE: Record<string, string> = { active: "active", pending: "running", revoked: "revoked", rejected: "failed" };
 const ACTIONS: DelegationAction[] = ["read", "export", "write", "manage"];
-const PRODUCTS = ["proof", "engine", "arena", "forecast", "compliance", "trust", "*"];
+const PRODUCTS = ["proof", "engine", "arena", "forecast", "compliance", "trust", "elite", "darkwatch", "*"];
 const SCOPE_HINT: Record<PortfolioScope, string> = {
   identity: "Organisation name & identity",
   status: "Account status",

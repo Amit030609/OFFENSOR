@@ -22,6 +22,7 @@ import {
   keysFromPrivatePem,
   roleForUserInOrg,
   authorize,
+  can,
   type Role,
   type Subject,
 } from "@offensor/iam";
@@ -185,6 +186,32 @@ import {
   type PortfolioScope,
   type DelegationAction,
 } from "@offensor/partners";
+import {
+  createMonitor,
+  listMonitors,
+  setMonitorStatus,
+  deleteMonitor,
+  listProviders,
+  connectProvider,
+  disconnectProvider,
+  providerHealth,
+  runCollection,
+  listIntel,
+  getIntel,
+  redactForRole,
+  openCase,
+  listCases,
+  caseDetail,
+  setCaseStatus,
+  recordResponseAction,
+  darkwatchOverview,
+  type MonitorKind,
+  type MonitorStatus,
+  type IntelCategory,
+  type Severity as DarkwatchSeverity,
+  type Verification as DarkwatchVerification,
+  type CaseStatus as DarkwatchCaseStatus,
+} from "@offensor/darkwatch";
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
@@ -327,6 +354,10 @@ function sovereignResource(orgId: OrgId) {
 
 function partnersResource(orgId: OrgId) {
   return { type: "partners" as const, attributes: { orgId } };
+}
+
+function darkwatchResource(orgId: OrgId) {
+  return { type: "darkwatch" as const, attributes: { orgId } };
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -1966,6 +1997,281 @@ export function buildRouter(services: AppServices): Router {
       authorize(ctx.auth.subject, "read", partnersResource(ctx.auth.orgId));
       const history = await customerAccessHistory(ctx.auth.tenant);
       return json(200, { history });
+    }),
+  });
+
+  // --- DarkWatch (external threat intelligence & digital exposure) --------
+  // Customer-ready surface: dashboard, monitoring configuration (monitors +
+  // provider integrations), exposure intelligence (redacted unless the caller
+  // holds darkwatch:read_sensitive), lawful collection, and investigation
+  // cases with append-only guided-response tracking. Connecting a provider is
+  // an admin/owner-only action (manage); real providers never report connected
+  // until licensed credentials exist, and nothing here crawls criminal
+  // services or handles cleartext credentials — those invariants live in the
+  // domain layer and are covered by its tests.
+
+  router.add({
+    method: "GET",
+    pattern: "/darkwatch/overview",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", darkwatchResource(ctx.auth.orgId));
+      const overview = await darkwatchOverview(ctx.auth.tenant);
+      return json(200, { overview });
+    }),
+  });
+
+  // Monitors --------------------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/darkwatch/monitors",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", darkwatchResource(ctx.auth.orgId));
+      const monitors = await listMonitors(ctx.auth.tenant);
+      return json(200, { monitors });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/darkwatch/monitors",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", darkwatchResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const categories = Array.isArray(b.categories)
+        ? b.categories.filter((c): c is IntelCategory => typeof c === "string")
+        : undefined;
+      const monitor = await createMonitor(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          kind: reqStr(b, "kind") as MonitorKind,
+          value: reqStr(b, "value"),
+          ...(typeof b.label === "string" ? { label: b.label } : {}),
+          ...(categories ? { categories } : {}),
+          ...(typeof b.consentAck === "boolean" ? { consentAck: b.consentAck } : {}),
+        },
+      );
+      return json(201, { monitor });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/darkwatch/monitors/:id/status",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", darkwatchResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const monitor = await setMonitorStatus(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        reqStr(b, "status") as MonitorStatus,
+      );
+      return json(200, { monitor });
+    }),
+  });
+
+  router.add({
+    method: "DELETE",
+    pattern: "/darkwatch/monitors/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", darkwatchResource(ctx.auth.orgId));
+      await deleteMonitor({ ...ctx.auth.tenant, principal: ctx.auth.principal }, ctx.params.id!);
+      return json(200, { deleted: true });
+    }),
+  });
+
+  // Providers -------------------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/darkwatch/providers",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", darkwatchResource(ctx.auth.orgId));
+      const providers = await listProviders(ctx.auth.tenant);
+      return json(200, { providers });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/darkwatch/providers/:key/connect",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      // Connecting an intelligence provider is a high-impact governance action.
+      authorize(ctx.auth.subject, "manage", darkwatchResource(ctx.auth.orgId));
+      const provider = await connectProvider(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.key!,
+      );
+      return json(200, { provider });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/darkwatch/providers/:key/disconnect",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", darkwatchResource(ctx.auth.orgId));
+      await disconnectProvider(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.key!,
+      );
+      return json(200, { disconnected: true });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/darkwatch/providers/:key/health",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", darkwatchResource(ctx.auth.orgId));
+      const health = await providerHealth(ctx.auth.tenant, ctx.params.key!);
+      return json(200, { health });
+    }),
+  });
+
+  // Collection ------------------------------------------------------------
+  router.add({
+    method: "POST",
+    pattern: "/darkwatch/collect",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "run", darkwatchResource(ctx.auth.orgId));
+      const b = ctx.body && typeof ctx.body === "object" ? (ctx.body as Record<string, unknown>) : {};
+      const summary = await runCollection(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        typeof b.monitorId === "string" ? b.monitorId : undefined,
+      );
+      return json(200, { summary });
+    }),
+  });
+
+  // Intelligence ----------------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/darkwatch/intel",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", darkwatchResource(ctx.auth.orgId));
+      const q = ctx.query;
+      const category = q.get("category");
+      const severity = q.get("severity");
+      const verification = q.get("verification");
+      const monitorId = q.get("monitorId");
+      const limit = q.get("limit");
+      const offset = q.get("offset");
+      const page = await listIntel(ctx.auth.tenant, {
+        ...(category ? { category: category as IntelCategory } : {}),
+        ...(severity ? { severity: severity as DarkwatchSeverity } : {}),
+        ...(verification ? { verification: verification as DarkwatchVerification } : {}),
+        ...(monitorId ? { monitorId } : {}),
+        ...(limit ? { limit: Number(limit) } : {}),
+        ...(offset ? { offset: Number(offset) } : {}),
+      });
+      const includeSensitive = can(ctx.auth.subject.roles, "darkwatch:read_sensitive");
+      const items = page.items.map((rec) => redactForRole(rec, includeSensitive));
+      return json(200, { intel: { ...page, items }, sensitiveVisible: includeSensitive });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/darkwatch/intel/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", darkwatchResource(ctx.auth.orgId));
+      const record = await getIntel(ctx.auth.tenant, ctx.params.id!);
+      const includeSensitive = can(ctx.auth.subject.roles, "darkwatch:read_sensitive");
+      return json(200, { record: redactForRole(record, includeSensitive), sensitiveVisible: includeSensitive });
+    }),
+  });
+
+  // Cases -----------------------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/darkwatch/cases",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", darkwatchResource(ctx.auth.orgId));
+      const cases = await listCases(ctx.auth.tenant);
+      return json(200, { cases });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/darkwatch/cases",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", darkwatchResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const intelIds = Array.isArray(b.intelIds)
+        ? b.intelIds.filter((i): i is string => typeof i === "string")
+        : undefined;
+      const openedCase = await openCase(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          title: reqStr(b, "title"),
+          ...(typeof b.severity === "string" ? { severity: b.severity as DarkwatchSeverity } : {}),
+          ...(typeof b.summary === "string" ? { summary: b.summary } : {}),
+          ...(intelIds ? { intelIds } : {}),
+          ...(typeof b.ownerUserId === "string" ? { ownerUserId: b.ownerUserId } : {}),
+        },
+      );
+      return json(201, { case: openedCase });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/darkwatch/cases/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", darkwatchResource(ctx.auth.orgId));
+      const detail = await caseDetail(ctx.auth.tenant, ctx.params.id!);
+      return json(200, { case: detail });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/darkwatch/cases/:id/status",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", darkwatchResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const updated = await setCaseStatus(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        reqStr(b, "status") as DarkwatchCaseStatus,
+      );
+      return json(200, { case: updated });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/darkwatch/cases/:id/response",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", darkwatchResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const event = await recordResponseAction(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        {
+          action: reqStr(b, "action"),
+          ...(typeof b.note === "string" ? { note: b.note } : {}),
+          ...(b.detail && typeof b.detail === "object" ? { detail: b.detail as Record<string, unknown> } : {}),
+        },
+      );
+      return json(201, { event });
     }),
   });
 

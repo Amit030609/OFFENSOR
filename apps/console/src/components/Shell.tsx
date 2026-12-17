@@ -68,6 +68,15 @@ export const PRODUCTS: ProductDef[] = [
       { to: "#/partners/access", label: "Partner access", icon: "⚿" },
     ],
   },
+  {
+    key: "darkwatch", label: "DarkWatch", to: "#/darkwatch", available: true,
+    nav: [
+      { to: "#/darkwatch", label: "Exposure dashboard", icon: "◴" },
+      { to: "#/darkwatch/monitoring", label: "Monitoring", icon: "◎" },
+      { to: "#/darkwatch/intel", label: "Intelligence", icon: "⚑" },
+      { to: "#/darkwatch/cases", label: "Cases & response", icon: "⚿" },
+    ],
+  },
 ];
 
 function pathOf(hash: string): string {

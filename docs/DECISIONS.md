@@ -392,3 +392,62 @@ Consequences: Partners get real portfolio oversight with zero silent data
 inheritance; customers hold the controls; tenant isolation is preserved without
 any RLS bypass. 323 tests green (typecheck + build + full suite incl. 27 partners
 tests + desktop/mobile visual review).
+
+---
+
+## ADR-014 — DarkWatch: lawful external threat intelligence with an honest provider boundary (M8.1 + M8.2)
+
+**Context.** Offensor needs an external threat-intelligence product (dark/deep
+web exposure, leaked credentials, ransomware leaks, brand abuse, threat actors)
+without becoming a harmful one. The hard constraints: never crawl criminal
+services, never fabricate intelligence, never handle cleartext credentials,
+never test exposed credentials against real systems, and never present a
+provider's claim as a confirmed breach.
+
+**Decision.**
+(1) **Lawful-provider-only collection.** DarkWatch ships a provider-adapter SDK
+and a catalogue of 11 real licensed providers (Recorded Future, Flashpoint,
+DarkOwl, SpyCloud, Searchlight, KELA, Intel 471, Flare, Constella, SOCRadar,
+HIBP) plus one built-in `simulated_demo` source. No collector scrapes illicit
+services.
+(2) **Honest production boundary.** A real provider's `search()` throws
+`ProviderNotConnectedError` until credentials exist; connecting one records it
+as `awaiting_credentials`, never `connected`. Only the simulated source
+produces data, flagged `simulated` on every record and in the UI. `runCollection`
+queries only `connected` providers and skips the rest honestly.
+(3) **No cleartext secrets.** `sanitiseIndicators` refuses any indicator whose
+type names a secret at ingest; DarkWatch stores minimal non-sensitive
+indicators only.
+(4) **Distinct severity / confidence / verification.** Business impact,
+reliability and corroboration are separate fields and separate UI columns; a
+provider claim is never auto-promoted to `confirmed`.
+(5) **Response is intent, not action.** Guided-response actions are append-only
+case-event log entries (deny_mutation trigger + GRANT SELECT,INSERT only).
+DarkWatch executes nothing against external/customer systems.
+(6) **RBAC.** `darkwatch:*` for admin/owner; operator read/create/update/run/
+read_sensitive but NOT manage (connecting a provider is a `manage` action);
+analyst read/create/update/read_sensitive; viewer `read` only (redacted view).
+`darkwatch:read_sensitive` gates un-redacted sensitive intel, computed
+server-side so the browser never receives hidden indicators.
+(7) **Isolation.** All five DarkWatch tables ENABLE + FORCE RLS; isolation
+tested directly (one org sees zero of another's monitors/intel/cases).
+(8) **Ecosystem.** `darkwatch` is a delegatable Partners product; same tenant
+model, authorize() decision point, audit log and console shell as every other
+product. Deeper cross-product correlation and the unified command-centre
+surface are deferred to M9 and not claimed here.
+(9) **API/Console.** 17 `/darkwatch/*` routes; four console screens (dashboard,
+monitoring, intelligence, cases & response) with progressive disclosure and
+prominent demo-data labelling.
+
+**Consequences.** A customer-ready external-intelligence product that is lawful
+and honest by construction: the only way to get real intelligence is to connect
+a licensed provider with real credentials, and until then the product shows the
+truth (not connected / demonstration data) rather than inventing findings.
+Verified: 22 DarkWatch domain tests + 5 API integration tests; whole-monorepo
+gate (typecheck + build + **359 tests**) green; demo seed; desktop + mobile
+visual review of all four screens.
+
+**External dependencies (tracked, not fabricated):** licensed provider
+credentials + commercial agreements (owner: founder/commercial) — blocks real
+collection only; everything else works on simulated data today. Default-branch
+switch to `main` remains a founder action in GitHub Settings → Branches.
