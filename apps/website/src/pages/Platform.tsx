@@ -1,6 +1,6 @@
 import { Link } from "../site/router.js";
 import { Section, Container, Eyebrow, SectionHead, Button, TextLink, Reveal, CtaBand } from "../components/primitives.js";
-import { ProductGlyph, Shield, Lock, Layers, Check } from "../components/icons.js";
+import { ProductGlyph, Shield, Lock, Layers, Check, Fingerprint, Grid, Flow, Broadcast } from "../components/icons.js";
 import { PRODUCT_GROUPS, productsInGroup, SECURITY_DOMAINS } from "../content/products.js";
 
 function Hero() {
@@ -36,12 +36,12 @@ function Hero() {
 
 function Architecture() {
   const shared = [
-    { t: "Identity & access", d: "One identity model with password hashing, sessions, RBAC and ABAC." },
-    { t: "Multi-tenancy", d: "Per-tenant Row-Level Security, enabled and forced at the database." },
-    { t: "Evidence backbone", d: "Proof signs, stores, verifies and scores every finding as evidence." },
-    { t: "Orchestration backbone", d: "Engine runs authorised assessment behind a safety kernel." },
-    { t: "Assets & audit", d: "A shared asset model and an immutable, append-only audit log." },
-    { t: "Events", d: "A common event bus connects products without point-to-point coupling." },
+    { icon: <Fingerprint size={20} />, t: "Identity & access", d: "One identity model with password hashing, sessions, RBAC and ABAC." },
+    { icon: <Grid size={20} />, t: "Multi-tenancy", d: "Per-tenant Row-Level Security, enabled and forced at the database." },
+    { icon: <Shield size={20} />, t: "Evidence backbone", d: "Proof signs, stores, verifies and scores every finding as evidence." },
+    { icon: <Flow size={20} />, t: "Orchestration backbone", d: "Engine runs authorised assessment behind a safety kernel." },
+    { icon: <Layers size={20} />, t: "Assets & audit", d: "A shared asset model and an immutable, append-only audit log." },
+    { icon: <Broadcast size={20} />, t: "Events", d: "A common event bus connects products without point-to-point coupling." },
   ];
   return (
     <Section tone="light">
@@ -54,9 +54,7 @@ function Architecture() {
         {shared.map((s) => (
           <Reveal key={s.t}>
             <div className="card">
-              <div className="card__icon">
-                <Layers size={20} />
-              </div>
+              <div className="card__icon">{s.icon}</div>
               <div className="card__title">{s.t}</div>
               <p className="card__body">{s.d}</p>
             </div>

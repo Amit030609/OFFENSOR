@@ -3,6 +3,7 @@ import { hydrateRoot } from "react-dom/client";
 import "@offensor/design-system/styles/fonts.css";
 import "@offensor/design-system/styles/tokens.css";
 import "./styles/site.css";
+import "./styles/foundation.css";
 import { App } from "./App.js";
 
 const root = document.getElementById("root");

@@ -10,6 +10,12 @@ platform. It is a **static, prerendered** site: premium and fast, crawlable by
 search engines, and built entirely on the real `@offensor/design-system` brand
 (obsidian / paper / iron, Geist + Geist Mono, the real Offensor mark).
 
+> The site's approved visual language, design principles and reusable component
+> inventory — the "precision instrument" system established and signed off at the
+> W2.5 founder design review — are documented in
+> [`WEB_DESIGN_SYSTEM.md`](./WEB_DESIGN_SYSTEM.md). Extend that system for new
+> page families rather than re-deciding it.
+
 ## Architecture
 
 - **Stack:** React 18 + Vite 5, TypeScript (strict, matching the monorepo). No UI
