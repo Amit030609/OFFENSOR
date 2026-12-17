@@ -32,6 +32,7 @@ const { createAdvisory, setAdvisoryStatus } = await import(d("packages/labs/dist
 const { upsertResidencyProfile, addProcessingRecord, addSubprocessor } = await import(d("packages/sovereign/dist/index.js"));
 const { requestPartnerLink, approvePartnerLink, grantDelegation } = await import(d("packages/partners/dist/index.js"));
 const { createMonitor, connectProvider, runCollection, listIntel, openCase, recordResponseAction, setCaseStatus } = await import(d("packages/darkwatch/dist/index.js"));
+const { syncNotifications, createRemediation, updateRemediationStatus } = await import(d("packages/command/dist/index.js"));
 
 const DEMO = {
   orgName: "Meridian Financial (Demo)",
@@ -454,6 +455,22 @@ async function main() {
     expiresAt: new Date(now.getTime() + 90 * 86400_000).toISOString(),
   });
   console.log(`[seed]   delegation ${dwDelegation.id} → darkwatch:[${dwDelegation.actions.join(",")}], expires in 90d`);
+
+  // ---- Command Centre: reconcile alerts + track a remediation --------------
+  console.log("[seed] reconciling Command Centre alerts + opening a remediation item…");
+  const synced = await syncNotifications(pctx);
+  console.log(`[seed]   notifications synced → ${synced.created} raised from real findings/cases`);
+  const remIntel = await listIntel(pctx, { severity: "high", limit: 1 });
+  if (remIntel.items.length > 0) {
+    const f = remIntel.items[0];
+    const rem = await createRemediation(pctx, {
+      sourceProduct: "darkwatch", sourceRef: f.id,
+      title: `Remediate: ${f.title}`, severity: f.severity,
+      dueAt: new Date(now.getTime() + 14 * 86400_000).toISOString(),
+    });
+    await updateRemediationStatus(pctx, rem.id, { status: "in_progress", note: "Assigned to the security team (demo)." });
+    console.log(`[seed]   remediation ${rem.id} → in_progress, append-only history started`);
+  }
 
   console.log("\n[seed] done.");
   console.log(`[seed]   org:     ${org.name}  (${org.id})`);

@@ -220,6 +220,15 @@ a { color: inherit; }
   .cx-kv dd { margin-bottom: 8px; }
 }
 
+/* ---- Command Centre ----------------------------------------------------- */
+.cx-seg { display: inline-flex; border: 1px solid var(--ofs-border); border-radius: var(--ofs-radius-md); overflow: hidden; }
+.cx-seg__btn { appearance: none; border: 0; background: var(--ofs-surface); color: var(--ofs-text-muted); font: inherit; font-size: var(--ofs-fs-sm); font-weight: var(--ofs-fw-medium); padding: 6px 14px; cursor: pointer; }
+.cx-seg__btn + .cx-seg__btn { border-left: 1px solid var(--ofs-border); }
+.cx-seg__btn.is-active { background: var(--ofs-obsidian); color: var(--ofs-text-on-inverse, #fff); }
+.cx-panel { background: var(--ofs-surface); transition: border-color 0.15s ease; }
+.cx-panel:hover { border-color: var(--ofs-border-strong) !important; }
+.cx-unread { background: color-mix(in srgb, var(--ofs-iron) 7%, var(--ofs-surface)); }
+
 /* ---- Accessibility ------------------------------------------------------ */
 :focus-visible { outline: 2px solid var(--ofs-focus); outline-offset: 2px; border-radius: 4px; }
 .cx-skiplink { position: absolute; left: -999px; top: 8px; background: var(--ofs-obsidian); color: #fff; padding: 8px 12px; border-radius: 6px; z-index: 100; }

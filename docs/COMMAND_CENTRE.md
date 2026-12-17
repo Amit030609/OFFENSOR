@@ -1,6 +1,6 @@
 # Offensor Command Centre (M9)
 
-> **Status:** In progress. M9.1 (aggregation backend) shipped to `main`; M9.2–M9.4 specified below.
+> **Status:** M9.1–M9.3 shipped to `main`; M9.4 (console) implemented and browser-verified, in review.
 > **Last updated:** 2026-12-17
 
 ## 1. Purpose
@@ -159,9 +159,27 @@ intel stays redacted through the Command Centre exactly as through `/darkwatch/*
 
 ---
 
-### M9.4 — Command Centre console + demo seed + browser review
+### M9.4 — Command Centre console + demo seed + browser review — ✅ IMPLEMENTED
 
 **Depends on:** M9.3.
+
+Delivered — the Command Centre is now the console's landing experience (top-nav "Command Centre",
+route `#/`) with six screens, all wired to the M9.3 API:
+- **Overview** with an **Executive ⇄ Technical** toggle — executives get the overall posture gauge,
+  consolidated exposure, "needs attention" and top risks; technical users get every product panel
+  with its real metrics and honest `no_data` states.
+- **Findings** (filterable consolidated list), **Risk prioritisation** (ranked, with the explainable
+  factors shown), **Search** (cross-product), **Remediation** (status-column board + append-only
+  history drawer + create/advance), **Alerts** (real-event notifications, sync, mark read,
+  simulated data flagged).
+- Demo seed extends Meridian: reconciles alerts (7 raised from real findings/cases) and opens a
+  tracked remediation item — no new fabricated data.
+
+**Verified (live browser review, desktop + mobile):** every screen rendered against the running
+API on real seeded data — executive overview (posture gauge, 18 open findings by severity, top
+risks), remediation board (seeded item in progress), alerts (7 real alerts, DarkWatch ones flagged
+"simulated"), and a fully responsive mobile layout. Typecheck + production build clean; full suite
+**380 passing, 0 failures**. Captures 25–30 (desktop + mobile) in `screenshots/console/`.
 
 Scope (apps/console):
 - **Overview** with an **executive ⇄ technical** toggle: executive = one posture, top risks, what

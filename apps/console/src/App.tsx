@@ -4,7 +4,6 @@ import { useHashRoute, matchFirst, navigate, type Route } from "./router.js";
 import { ToastProvider, Empty } from "./components/ui.js";
 import { Shell } from "./components/Shell.js";
 import { Login } from "./screens/Login.js";
-import { Overview } from "./screens/Overview.js";
 import { Scopes } from "./screens/engine/Scopes.js";
 import { Runs } from "./screens/engine/Runs.js";
 import { RunDetail } from "./screens/engine/RunDetail.js";
@@ -27,9 +26,20 @@ import { Dashboard as DarkwatchDashboard } from "./screens/darkwatch/Dashboard.j
 import { Monitoring as DarkwatchMonitoring } from "./screens/darkwatch/Monitoring.js";
 import { Intelligence as DarkwatchIntelligence } from "./screens/darkwatch/Intelligence.js";
 import { Cases as DarkwatchCases } from "./screens/darkwatch/Cases.js";
+import { Overview as CommandOverview } from "./screens/command/Overview.js";
+import { Findings as CommandFindings } from "./screens/command/Findings.js";
+import { Risk as CommandRisk } from "./screens/command/Risk.js";
+import { Search as CommandSearch } from "./screens/command/Search.js";
+import { Remediation as CommandRemediation } from "./screens/command/Remediation.js";
+import { Notifications as CommandAlerts } from "./screens/command/Notifications.js";
 
 const ROUTES: Route[] = [
-  { path: "/", render: () => <Overview /> },
+  { path: "/", render: () => <CommandOverview /> },
+  { path: "/command/findings", render: () => <CommandFindings /> },
+  { path: "/command/risk", render: () => <CommandRisk /> },
+  { path: "/command/search", render: () => <CommandSearch /> },
+  { path: "/command/remediation", render: () => <CommandRemediation /> },
+  { path: "/command/alerts", render: () => <CommandAlerts /> },
   { path: "/engine/runs", render: () => <Runs /> },
   { path: "/engine/runs/:id", render: (p) => <RunDetail id={p.id!} /> },
   { path: "/engine/scopes", render: () => <Scopes /> },

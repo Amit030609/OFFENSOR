@@ -64,7 +64,7 @@ async function run(device, suffix, size) {
   const evId = await firstEvidenceId(page);
   const runId = await firstRunId(page);
 
-  await shoot(page, "#/", `02-overview-${suffix}.png`);
+  // The landing route (#/) is the Command Centre overview — captured as 25 below.
   await shoot(page, "#/engine/runs", `03-engine-runs-${suffix}.png`);
   if (runId) await shoot(page, `#/engine/runs/${runId}`, `04-engine-run-detail-${suffix}.png`);
   await shoot(page, "#/engine/scopes", `05-engine-scopes-${suffix}.png`);
@@ -111,6 +111,14 @@ async function run(device, suffix, size) {
   await shoot(page, "#/darkwatch/monitoring", `22-darkwatch-monitoring-${suffix}.png`);
   await shoot(page, "#/darkwatch/intel", `23-darkwatch-intel-${suffix}.png`);
   await shoot(page, "#/darkwatch/cases", `24-darkwatch-cases-${suffix}.png`);
+
+  // Command Centre — the unified, cross-product security experience (M9).
+  await shoot(page, "#/", `25-command-overview-${suffix}.png`);
+  await shoot(page, "#/command/findings", `26-command-findings-${suffix}.png`);
+  await shoot(page, "#/command/risk", `27-command-risk-${suffix}.png`);
+  await shoot(page, "#/command/search", `28-command-search-${suffix}.png`);
+  await shoot(page, "#/command/remediation", `29-command-remediation-${suffix}.png`);
+  await shoot(page, "#/command/alerts", `30-command-alerts-${suffix}.png`);
 
   await browser.close();
 }

@@ -146,7 +146,7 @@ Spec, acceptance criteria & dependency map: [`COMMAND_CENTRE.md`](COMMAND_CENTRE
 | M9.1 merged to `main` + post-merge verified | ✅ | PR #15 → merge `225174e`; **364 tests, 0 failures**; typecheck + build clean pre- and post-merge on `main` |
 | Notifications + remediation tracking (persisted) | ✅ | M9.2; migration 0015 (3 tables ENABLE+FORCE RLS, remediation history append-only); real-event-only idempotent notifications; remediation lifecycle + audit (9 tests); clean+upgraded DB migration verified |
 | Command Centre API (`/command/*`) + RBAC | ✅ | M9.3; 13 routes, all auth+RBAC+ABAC; role-aware exec/technical; findings/risk/search/notifications(sync/read)/remediation; 7 API tests (401, RBAC, tenant isolation); suite 380 green |
-| Command Centre console + demo seed + review | ⬜ | M9.4; unified overview (exec⇄technical), findings, risk, search, remediation board, alerts; desktop+mobile |
+| Command Centre console + demo seed + review | ✅ | M9.4; landing experience, 6 screens (overview exec⇄technical, findings, risk, search, remediation board, alerts) wired to API; demo seed extends Meridian; live browser review desktop+mobile; captures 25–30; suite 380 green |
 | Notifications / alert delivery (email/webhook/SIEM) | ⬜ | M9.2 persists; external delivery channels later |
 
 ## Blocked (needs infrastructure / credentials / authorisation)
