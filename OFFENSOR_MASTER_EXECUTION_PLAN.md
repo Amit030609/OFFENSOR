@@ -48,6 +48,7 @@ crypto on Node built-ins. **233 automated tests green** at the time of writing
 | 10 | **Partners** | `@offensor/partners` | `/partners/*` | `apps/console` | ✅ backend+API+tests (19+8) + console UI (portfolio + customer-controlled delegation; no RLS bypass) |
 | 11 | **DarkWatch** | `@offensor/darkwatch` | `/darkwatch/*` | `apps/console` | ✅ backend+API+tests (22+5) + console UI (4 screens). Lawful provider framework (11 licensed + simulated demo); real providers awaiting credentials, demo data flagged; no cleartext creds; ADR-014 |
 | 12 | **Command Centre** | `@offensor/command` | `/command/*` | `apps/console` | ✅ M9: read-only composition over every product — unified overview (exec⇄technical), consolidated findings, transparent risk prioritisation, cross-product search, persisted real-event notifications + append-only remediation tracking. backend+API+tests (14+7) + console UI (6 screens); migration 0015 (RLS-forced); reuses each product's read model, invents no data. See `docs/COMMAND_CENTRE.md` |
+| — | **Integration framework** | `@offensor/integrations` | `/integrations/*` | `apps/console` | ✅ M8.3: unified connector registry (16 real + simulated demo), adapter SDK, isolated gateway (operational-gate, hard timeout, error containment), job orchestrator (ingest/dispatch + append-only event log), results normalisation + findings de-dup. backend+API+tests (26) + console UI (3 screens: Marketplace, Ingested findings, Activity); migration 0017 (RLS-forced). Real connectors `awaiting_credentials` until an operator provisions them; no secrets stored (opaque `credential_ref` only); gateway refuses non-operational connectors; demo data flagged. See `docs/INTEGRATIONS.md` |
 
 ### Security domains (assessment coverage, via Engine safe modules)
 Web & API ✅ · Identity & Cloud ✅ · AI Agents ✅ (scope-gated) · Quantum
@@ -118,7 +119,7 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 - No **sign-up/onboarding** UI, or account/subscription administration UI. _(M8)_
 - Compliance Hub (`@offensor/compliance`) and Trust Centre (`@offensor/trust`): ✅ delivered (M6).
 - Elite (`@offensor/elite`), Labs (`@offensor/labs`), Sovereign (`@offensor/sovereign`) and Partners (`@offensor/partners`): ✅ delivered (M7 complete — all four products backend+API+console+tests).
-- No notification subsystem; no integration/connector framework (boundaries only). _(M8)_
+- ~~No notification subsystem~~ — ✅ delivered (M9.2: persisted real-event notifications). ~~No integration/connector framework~~ — ✅ delivered (M8.3: `@offensor/integrations` — registry, gateway, orchestrator, normalisation, de-dup, marketplace). _(M8)_
 
 ### UI/UX gaps
 - ~~Single product console; no shared shell / product switcher~~ — ✅ resolved in M5. Still outstanding: global search, command palette, notifications centre, an org *switcher* for multi-org users. _(M8)_

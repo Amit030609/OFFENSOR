@@ -213,6 +213,23 @@ import {
   type CaseStatus as DarkwatchCaseStatus,
 } from "@offensor/darkwatch";
 import {
+  listConnections,
+  connectConnector,
+  disconnectConnector,
+  provisionCredentials,
+  connectionHealth,
+  runIngestJob,
+  runDispatchJob,
+  listJobs,
+  jobDetail,
+  listFindings as listIntegrationFindings,
+  integrationsOverview,
+  type FindingsFilter as IntegrationFindingsFilter,
+  type Severity as IntegrationSeverity,
+  type FindingStatus as IntegrationFindingStatus,
+  type DispatchItem,
+} from "@offensor/integrations";
+import {
   orgPosture,
   consolidatedFindings,
   riskPrioritisation,
@@ -391,6 +408,10 @@ function darkwatchResource(orgId: OrgId) {
 
 function commandResource(orgId: OrgId) {
   return { type: "command" as const, attributes: { orgId } };
+}
+
+function integrationsResource(orgId: OrgId) {
+  return { type: "integrations" as const, attributes: { orgId } };
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -2333,6 +2354,187 @@ export function buildRouter(services: AppServices): Router {
         },
       );
       return json(201, { event });
+    }),
+  });
+
+  // --- Integrations (M8.3) -------------------------------------------------
+  // One governed surface for every external-tool connector: a marketplace, the
+  // per-tenant connection lifecycle, and orchestrated ingest/dispatch jobs.
+  // Connecting or provisioning a connector is a governance action (manage);
+  // running a job is `run`. Real connectors never become operational until
+  // credentials are provisioned out-of-band, and the gateway refuses to run a
+  // connector that is not operational — those invariants live in the domain
+  // layer and are covered by its tests.
+
+  const INTEGRATION_SEVERITIES: readonly string[] = ["critical", "high", "medium", "low", "info"];
+  const INTEGRATION_FINDING_STATUSES: readonly string[] = ["open", "in_progress", "resolved", "suppressed"];
+
+  router.add({
+    method: "GET",
+    pattern: "/integrations/overview",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", integrationsResource(ctx.auth.orgId));
+      const overview = await integrationsOverview(ctx.auth.tenant);
+      return json(200, { overview });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/integrations/connectors",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", integrationsResource(ctx.auth.orgId));
+      const connectors = await listConnections(ctx.auth.tenant);
+      return json(200, { connectors });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/integrations/connectors/:key/connect",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", integrationsResource(ctx.auth.orgId));
+      const connector = await connectConnector(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.key!,
+      );
+      return json(200, { connector });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/integrations/connectors/:key/disconnect",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", integrationsResource(ctx.auth.orgId));
+      await disconnectConnector(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.key!,
+      );
+      return json(200, { disconnected: true });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/integrations/connectors/:key/provision",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      // Recording provisioned credentials is a high-impact governance action.
+      authorize(ctx.auth.subject, "manage", integrationsResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const connector = await provisionCredentials(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.key!,
+        reqStr(b, "credentialRef"),
+      );
+      return json(200, { connector });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/integrations/connectors/:key/health",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", integrationsResource(ctx.auth.orgId));
+      const health = await connectionHealth(ctx.auth.tenant, ctx.params.key!);
+      return json(200, { health });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/integrations/connectors/:key/ingest",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "run", integrationsResource(ctx.auth.orgId));
+      const b = ctx.body && typeof ctx.body === "object" ? (ctx.body as Record<string, unknown>) : {};
+      const job = await runIngestJob(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.key!,
+        typeof b.since === "string" ? { since: b.since } : {},
+      );
+      return json(200, { job });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/integrations/connectors/:key/dispatch",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "run", integrationsResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const items: DispatchItem[] = Array.isArray(b.items)
+        ? (b.items as unknown[]).flatMap((raw) => {
+            if (typeof raw !== "object" || raw === null) return [];
+            const o = raw as Record<string, unknown>;
+            if (typeof o.ref !== "string" || typeof o.title !== "string" || typeof o.severity !== "string") return [];
+            return [{
+              ref: o.ref, title: o.title, severity: o.severity as IntegrationSeverity,
+              ...(typeof o.link === "string" ? { link: o.link } : {}),
+            }];
+          })
+        : [];
+      const job = await runDispatchJob(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.key!,
+        items,
+      );
+      return json(200, { job });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/integrations/jobs",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", integrationsResource(ctx.auth.orgId));
+      const connectorKey = ctx.query.get("connectorKey");
+      const limit = ctx.query.get("limit");
+      const jobs = await listJobs(ctx.auth.tenant, {
+        ...(connectorKey ? { connectorKey } : {}),
+        ...(limit && Number.isFinite(Number(limit)) ? { limit: Number(limit) } : {}),
+      });
+      return json(200, { jobs });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/integrations/jobs/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", integrationsResource(ctx.auth.orgId));
+      const detail = await jobDetail(ctx.auth.tenant, ctx.params.id!);
+      return json(200, detail);
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/integrations/findings",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", integrationsResource(ctx.auth.orgId));
+      const q = ctx.query;
+      const filter: IntegrationFindingsFilter = {};
+      const connectorKey = q.get("connectorKey");
+      if (connectorKey) filter.connectorKey = connectorKey;
+      const severity = q.get("severity");
+      if (severity && INTEGRATION_SEVERITIES.includes(severity)) filter.severity = severity as IntegrationSeverity;
+      const status = q.get("status");
+      if (status && INTEGRATION_FINDING_STATUSES.includes(status)) filter.status = status as IntegrationFindingStatus;
+      const limit = q.get("limit");
+      if (limit && Number.isFinite(Number(limit))) filter.limit = Number(limit);
+      const findings = await listIntegrationFindings(ctx.auth.tenant, filter);
+      return json(200, { findings });
     }),
   });
 
