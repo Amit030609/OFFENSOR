@@ -99,14 +99,22 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 
 ### Engineering gaps
 - ~~No unified **web console**~~ — ✅ resolved in M5: `apps/console` is one shell over Proof/Engine/Arena/Forecast, wired to the live API.
-- **Public website** — 🟡 in progress (website workstream W1): `apps/website` is a
-  static, prerendered (SEO-ready) brand site on the real design system, with the
-  homepage, platform overview, all twelve product pages and a **working**
-  contact/demo form backed by a real endpoint (`POST /leads` → `website_leads`,
-  migration 0016) with validation, honeypot and rate limiting. Remaining page
-  families (solutions, industries, sovereign/government, trust, resources,
-  corporate) and SEO/a11y/perf finalisation are W3–W6. Production deploy is
-  explicitly blocked pending Cloudflare access. See `docs/WEBSITE.md`.
+- **Public website** — ✅ build complete (website workstream W1–W6): `apps/website`
+  is a static, prerendered, SEO-ready brand site on the real design system and the
+  approved "precision-instrument" design foundation (see `docs/WEB_DESIGN_SYSTEM.md`).
+  **35 prerendered routes**: homepage, platform overview, all twelve product pages,
+  a solutions hub + 6 outcome pages, an industries hub + 5 sector pages, technology,
+  AI, security & trust, integrations, partners, resources and company pages, and a
+  **working** contact/demo form backed by a real endpoint (`POST /leads` →
+  `website_leads`, migration 0016) with validation, honeypot and rate limiting.
+  Includes JSON-LD structured data, per-page meta/robots, a prioritised sitemap,
+  accessibility (focus, reduced-motion, skip link, one-h1) and provider-agnostic
+  analytics readiness (no cookies, no third-party tracker). All content is honest:
+  no fabricated metrics, customers, certifications or integrations. **Production
+  deployment remains blocked** on founder-only actions — the GitHub default branch
+  (still `claude/verify-access`, must become `main`) and Cloudflare credentials/DNS
+  — documented precisely in `docs/DEPLOYMENT_BLOCKERS.md`. A completed build is not
+  a completed deployment. See `docs/WEBSITE.md`.
 - No **sign-up/onboarding** UI, or account/subscription administration UI. _(M8)_
 - Compliance Hub (`@offensor/compliance`) and Trust Centre (`@offensor/trust`): ✅ delivered (M6).
 - Elite (`@offensor/elite`), Labs (`@offensor/labs`), Sovereign (`@offensor/sovereign`) and Partners (`@offensor/partners`): ✅ delivered (M7 complete — all four products backend+API+console+tests).
