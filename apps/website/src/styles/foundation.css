@@ -65,6 +65,8 @@
 .panel__dots { display: inline-flex; gap: 6px; }
 .panel__dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ofs-border-strong); display: block; }
 .panel__body { padding: 20px; }
+.panel__body .partner-ref { font-size: 0.85rem; color: #c3c8d0; }
+.panel__body .partner-ref:hover { color: #fff; }
 
 /* ---- Editorial pull statement ---------------------------------------------- */
 .pull {

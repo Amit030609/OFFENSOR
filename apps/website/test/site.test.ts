@@ -78,12 +78,16 @@ describe("routes & SEO meta", () => {
     expect(paths).toContain("/industries");
     expect(paths).toContain("/technology");
     expect(paths).toContain("/ai");
+    for (const c of ["/security", "/integrations", "/partners", "/resources", "/company"]) {
+      expect(paths).toContain(c);
+    }
     for (const p of PRODUCTS) expect(paths).toContain(`/products/${p.key}`);
     for (const s of SOLUTIONS) expect(paths).toContain(`/solutions/${s.slug}`);
     for (const i of INDUSTRIES) expect(paths).toContain(`/industries/${i.slug}`);
     // home + platform + contact + technology + ai + solutions hub + industries hub
+    // + security + integrations + partners + resources + company (12 singletons)
     // + 12 products + N solutions + M industries
-    expect(paths).toHaveLength(7 + PRODUCTS.length + SOLUTIONS.length + INDUSTRIES.length);
+    expect(paths).toHaveLength(12 + PRODUCTS.length + SOLUTIONS.length + INDUSTRIES.length);
   });
 
   it("gives every route a non-empty title and description", () => {

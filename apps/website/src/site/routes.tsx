@@ -13,6 +13,11 @@ import { SolutionsHub, SolutionPage } from "../pages/Solutions.js";
 import { IndustriesHub, IndustryPage } from "../pages/Industries.js";
 import { Technology } from "../pages/Technology.js";
 import { AI } from "../pages/AI.js";
+import { Security } from "../pages/Security.js";
+import { Integrations } from "../pages/Integrations.js";
+import { Partners } from "../pages/Partners.js";
+import { Resources } from "../pages/Resources.js";
+import { Company } from "../pages/Company.js";
 import { PRODUCTS } from "../content/products.js";
 import { SOLUTIONS } from "../content/solutions.js";
 import { INDUSTRIES } from "../content/industries.js";
@@ -116,6 +121,51 @@ export const ROUTES: RouteDef[] = [
       title: `AI — used with discipline, not as decoration · ${SITE.name}`,
       description:
         "How Offensor treats AI: as a security surface you assess through Engine's scope-gated AI Agents domain, and as a tool used carefully inside the platform — grounded, cited, and never fabricating.",
+    },
+  },
+  {
+    path: "/security",
+    element: <Security />,
+    meta: {
+      title: `Security & trust — a security company has to be secure · ${SITE.name}`,
+      description:
+        "How Offensor protects your data: forced tenant isolation (RLS), least-privilege RBAC/ABAC, signed tamper-evident evidence, immutable audit, a safety-first assessment stance, and responsible disclosure.",
+    },
+  },
+  {
+    path: "/integrations",
+    element: <Integrations />,
+    meta: {
+      title: `Integrations — built to connect on one contract · ${SITE.name}`,
+      description:
+        "Offensor integrates through one versioned evidence schema and a single API gateway. See exactly what connects today, what is awaiting credentials, and what is planned — with no fabricated integrations.",
+    },
+  },
+  {
+    path: "/partners",
+    element: <Partners />,
+    meta: {
+      title: `Partners & MSSP — deliver provable security at scale · ${SITE.name}`,
+      description:
+        "For MSSPs, consultancies and delivery partners: run Offensor across many customers on one platform, with per-customer isolation, verifiable evidence and one operating picture over your whole book.",
+    },
+  },
+  {
+    path: "/resources",
+    element: <Resources />,
+    meta: {
+      title: `Resources — everything you need to evaluate us · ${SITE.name}`,
+      description:
+        "No gated whitepapers. The pages that let a serious buyer understand what Offensor is, how it works, how evidence is signed and verified, and where its honest boundaries are.",
+    },
+  },
+  {
+    path: "/company",
+    element: <Company />,
+    meta: {
+      title: `Company — we exist to make security provable · ${SITE.name}`,
+      description:
+        "Offensor is building one integrated platform for provable cybersecurity. Our principles: evidence over assertion, honesty as a product requirement, safety before capability, and one system by design.",
     },
   },
   {

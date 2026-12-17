@@ -27,6 +27,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { label: "Solutions", to: "/solutions" },
   { label: "Industries", to: "/industries" },
   { label: "Technology", to: "/technology" },
+  { label: "Company", to: "/company" },
 ];
 
 /** The products mega-menu, grouped exactly as the ecosystem is organised. */
@@ -50,8 +51,8 @@ export function footerColumns(): FooterColumn[] {
         { label: "Platform overview", to: "/platform" },
         { label: "Technology", to: "/technology" },
         { label: "AI", to: "/ai" },
-        { label: "Command Centre", to: "/products/command" },
-        { label: "Proof — evidence", to: "/products/proof" },
+        { label: "Security & trust", to: "/security" },
+        { label: "Integrations", to: "/integrations" },
       ],
     },
     {
@@ -87,10 +88,10 @@ export function footerColumns(): FooterColumn[] {
     {
       heading: "Company",
       links: [
+        { label: "About Offensor", to: "/company" },
+        { label: "Partners & MSSP", to: "/partners" },
+        { label: "Resources", to: "/resources" },
         { label: "Sovereign deployment", to: "/products/sovereign" },
-        { label: "Partners & MSSP", to: "/products/partners" },
-        { label: "Elite engagements", to: "/products/elite" },
-        { label: "Labs research", to: "/products/labs" },
         { label: "Request a demo", to: "/contact" },
       ],
     },
