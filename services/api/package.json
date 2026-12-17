@@ -37,7 +37,8 @@
     "@offensor/labs": "workspace:*",
     "@offensor/sovereign": "workspace:*",
     "@offensor/partners": "workspace:*",
-    "@offensor/darkwatch": "workspace:*"
+    "@offensor/darkwatch": "workspace:*",
+    "@offensor/command": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",
