@@ -99,7 +99,15 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 
 ### Engineering gaps
 - ~~No unified **web console**~~ — ✅ resolved in M5: `apps/console` is one shell over Proof/Engine/Arena/Forecast, wired to the live API.
-- No **public website**, **sign-up/onboarding** UI, or account/subscription administration UI. _(M8)_
+- **Public website** — 🟡 in progress (website workstream W1): `apps/website` is a
+  static, prerendered (SEO-ready) brand site on the real design system, with the
+  homepage, platform overview, all twelve product pages and a **working**
+  contact/demo form backed by a real endpoint (`POST /leads` → `website_leads`,
+  migration 0016) with validation, honeypot and rate limiting. Remaining page
+  families (solutions, industries, sovereign/government, trust, resources,
+  corporate) and SEO/a11y/perf finalisation are W3–W6. Production deploy is
+  explicitly blocked pending Cloudflare access. See `docs/WEBSITE.md`.
+- No **sign-up/onboarding** UI, or account/subscription administration UI. _(M8)_
 - Compliance Hub (`@offensor/compliance`) and Trust Centre (`@offensor/trust`): ✅ delivered (M6).
 - Elite (`@offensor/elite`), Labs (`@offensor/labs`), Sovereign (`@offensor/sovereign`) and Partners (`@offensor/partners`): ✅ delivered (M7 complete — all four products backend+API+console+tests).
 - No notification subsystem; no integration/connector framework (boundaries only). _(M8)_
