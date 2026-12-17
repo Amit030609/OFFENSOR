@@ -413,6 +413,66 @@ export interface DwIntelFilter {
   category?: IntelCategory; severity?: Severity; verification?: Verification; monitorId?: string; limit?: number; offset?: number;
 }
 
+// ---- Command Centre (M9) --------------------------------------------------
+export type CommandProductKey =
+  | "proof" | "engine" | "arena" | "forecast" | "compliance"
+  | "trust" | "sovereign" | "elite" | "labs" | "partners" | "darkwatch";
+export type PanelStatus = "ok" | "attention" | "critical" | "no_data";
+export interface ProductPanel {
+  key: CommandProductKey; label: string; to: string; status: PanelStatus;
+  headline: string; metrics: { label: string; value: string | number }[]; emptyHint?: string;
+}
+export interface OrgPosture {
+  org: { id: string };
+  overall: {
+    basis: "arena_snapshot" | "proof_score" | "insufficient_data";
+    score: number | null; grade: string | null; gradeLabel: string | null;
+    direction: "improving" | "declining" | "flat" | "insufficient_data";
+  };
+  exposure: { openFindings: number; bySeverity: Record<string, number>; simulatedOnly: boolean };
+  products: ProductPanel[];
+  generatedAt: string;
+}
+export interface ConsolidatedFinding {
+  id: string; product: CommandProductKey; sourceId: string; title: string; severity: Severity;
+  status: "open" | "in_progress" | "resolved" | "accepted" | "informational";
+  proven: boolean; kind: string; assetRef?: string; simulated: boolean; detectedAt: string; to: string;
+}
+export interface ConsolidatedFindingsResult {
+  items: ConsolidatedFinding[]; total: number; byProduct: Record<string, number>;
+  bySeverity: Record<string, number>; simulatedOnly: boolean; generatedAt: string;
+}
+export interface CommandFindingsFilter {
+  product?: CommandProductKey; severity?: Severity;
+  status?: ConsolidatedFinding["status"]; includeSimulated?: boolean; limit?: number;
+}
+export interface PrioritisedFinding extends ConsolidatedFinding {
+  priorityScore: number;
+  factors: { severity: number; proven: number; recency: number; product: number };
+}
+export interface RiskPrioritisation { items: PrioritisedFinding[]; method: string; disclaimer: string; generatedAt: string }
+export interface SearchHit { product: CommandProductKey; type: string; id: string; title: string; subtitle?: string; severity?: Severity; to: string }
+export interface SearchResult { query: string; hits: SearchHit[]; total: number; byProduct: Record<string, number> }
+export type NotificationKind = "new_finding" | "new_case" | "posture_decline" | "authorization_expiring" | "remediation_overdue";
+export interface CommandNotification {
+  id: string; kind: NotificationKind; severity: Severity; sourceProduct: CommandProductKey;
+  sourceRef: string; title: string; body?: string; link?: string; readAt?: string; createdAt: string;
+}
+export interface NotificationsResult { items: CommandNotification[]; total: number; unread: number }
+export type RemediationStatus = "open" | "in_progress" | "blocked" | "resolved" | "accepted";
+export interface RemediationItem {
+  id: string; sourceProduct: "proof" | "darkwatch"; sourceRef: string; title: string;
+  severity: Severity; status: RemediationStatus; ownerUserId?: string; dueAt?: string;
+  createdBy?: string; createdAt: string; updatedAt: string;
+}
+export interface RemediationEvent {
+  id: string; itemId: string; kind: string; fromStatus?: string; toStatus?: string;
+  note?: string; actorId?: string; actorLabel?: string; at: string;
+}
+export interface RemediationBoard {
+  items: RemediationItem[]; total: number; byStatus: Record<string, number>; overdue: number; generatedAt: string;
+}
+
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
     super(message);
@@ -586,4 +646,37 @@ export const api = {
   setCaseStatus: (id: string, status: DwCaseStatus) => request<{ case: DwCase }>("POST", `/darkwatch/cases/${id}/status`, { body: { status } }),
   recordResponse: (id: string, body: { action: string; note?: string; detail?: Record<string, unknown> }) =>
     request<{ event: DwCaseEvent }>("POST", `/darkwatch/cases/${id}/response`, { body }),
+
+  // command centre (M9)
+  commandOverview: (view?: "executive" | "technical") =>
+    request<{ view: "executive" | "technical"; posture: OrgPosture }>("GET", `/command/overview${view ? `?view=${view}` : ""}`),
+  commandFindings: (filter: CommandFindingsFilter = {}) => {
+    const q = new URLSearchParams();
+    if (filter.product) q.set("product", filter.product);
+    if (filter.severity) q.set("severity", filter.severity);
+    if (filter.status) q.set("status", filter.status);
+    if (filter.includeSimulated === false) q.set("includeSimulated", "false");
+    if (filter.limit !== undefined) q.set("limit", String(filter.limit));
+    const qs = q.toString();
+    return request<{ findings: ConsolidatedFindingsResult }>("GET", `/command/findings${qs ? `?${qs}` : ""}`);
+  },
+  commandRisk: (limit?: number) => request<{ risk: RiskPrioritisation }>("GET", `/command/risk${limit ? `?limit=${limit}` : ""}`),
+  commandSearch: (query: string) => request<{ result: SearchResult }>("GET", `/command/search?q=${encodeURIComponent(query)}`),
+  commandNotifications: (unreadOnly = false) =>
+    request<{ notifications: NotificationsResult }>("GET", `/command/notifications${unreadOnly ? "?unread=true" : ""}`),
+  syncNotifications: () => request<{ synced: { created: number } }>("POST", "/command/notifications/sync"),
+  markNotificationRead: (id: string) => request<{ ok: boolean }>("POST", `/command/notifications/${id}/read`),
+  markAllNotificationsRead: () => request<{ result: { updated: number } }>("POST", "/command/notifications/read-all"),
+  commandRemediation: (filter: { status?: RemediationStatus; severity?: Severity } = {}) => {
+    const q = new URLSearchParams();
+    if (filter.status) q.set("status", filter.status);
+    if (filter.severity) q.set("severity", filter.severity);
+    const qs = q.toString();
+    return request<{ board: RemediationBoard }>("GET", `/command/remediation${qs ? `?${qs}` : ""}`);
+  },
+  createRemediation: (body: { sourceProduct: "proof" | "darkwatch"; sourceRef: string; title: string; severity?: Severity; ownerUserId?: string; dueAt?: string }) =>
+    request<{ item: RemediationItem }>("POST", "/command/remediation", { body }),
+  remediationDetail: (id: string) => request<{ item: RemediationItem; events: RemediationEvent[] }>("GET", `/command/remediation/${id}`),
+  setRemediationStatus: (id: string, body: { status: RemediationStatus; note?: string; ownerUserId?: string }) =>
+    request<{ item: RemediationItem }>("POST", `/command/remediation/${id}/status`, { body }),
 };

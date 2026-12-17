@@ -15,7 +15,17 @@ export interface ProductDef {
 /** The product portfolio in the switcher. Shipped products are available now;
  *  the rest are shown as forthcoming (disabled) so the portfolio is honest. */
 export const PRODUCTS: ProductDef[] = [
-  { key: "overview", label: "Overview", to: "#/", available: true, nav: [] },
+  {
+    key: "command", label: "Command Centre", to: "#/", available: true,
+    nav: [
+      { to: "#/", label: "Overview", icon: "◉" },
+      { to: "#/command/findings", label: "Findings", icon: "▤" },
+      { to: "#/command/risk", label: "Risk prioritisation", icon: "◆" },
+      { to: "#/command/search", label: "Search", icon: "⚲" },
+      { to: "#/command/remediation", label: "Remediation", icon: "✔" },
+      { to: "#/command/alerts", label: "Alerts", icon: "⚑" },
+    ],
+  },
   {
     key: "engine", label: "Engine", to: "#/engine/runs", available: true,
     nav: [
