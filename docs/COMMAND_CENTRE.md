@@ -81,9 +81,25 @@ compliance control coverage is reported in its posture panel, not fabricated int
 
 ---
 
-### M9.2 — Notifications + remediation tracking (persisted)
+### M9.2 — Notifications + remediation tracking (persisted) — ✅ IMPLEMENTED (backend)
 
 **Depends on:** M9.1. **Blocks:** M9.3 (API surfaces these), M9.4 (UI renders them).
+
+Delivered (domain + schema; API in M9.3, UI in M9.4):
+- Migration `0015_command.sql` — `command_notifications`, `remediation_items`, `remediation_events`
+  (the last **append-only**, `deny_mutation`); all three `ENABLE` + `FORCE` RLS, org-scoped.
+- `syncNotifications` derives notifications from **real state only** (open high/critical
+  consolidated findings, open DarkWatch cases, declining Arena posture, overdue remediations) and
+  upserts idempotently (dedup on kind + source); `listNotifications`, `markNotificationRead`,
+  `markAllNotificationsRead`.
+- `createRemediation` (idempotent per source finding), `updateRemediationStatus` (append-only
+  history + audit), `listRemediation` (board + overdue), `remediationDetail`.
+
+**Verified:** 9 package tests (notifications raised only from real events + idempotent + read
+state preserved; remediation lifecycle with ordered append-only history; DB-layer append-only
+enforced; invalid source rejected; tenant isolation for both) ✅. Migration applies on a **clean**
+DB (all 15 in order) **and** an **upgraded** DB; RLS forced on all three tables verified via
+`pg_class`. Full suite **373 passing, 0 failures**.
 
 Scope:
 - New migration `0015_command.sql`:

@@ -11,3 +11,14 @@ export { orgPosture } from "./posture.js";
 export { consolidatedFindings } from "./findings.js";
 export { riskPrioritisation } from "./risk.js";
 export { crossProductSearch } from "./search.js";
+export {
+  syncNotifications, listNotifications, markNotificationRead, markAllNotificationsRead,
+  type ListNotificationsOptions,
+} from "./notifications.js";
+export {
+  createRemediation, updateRemediationStatus, listRemediation, remediationDetail,
+  type CreateRemediationInput, type UpdateRemediationInput, type RemediationFilter,
+} from "./remediation.js";
+export {
+  NotificationId, RemediationId, RemediationEventId,
+} from "./ids.js";
