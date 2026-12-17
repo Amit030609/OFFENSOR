@@ -230,6 +230,17 @@ import {
   type DispatchItem,
 } from "@offensor/integrations";
 import {
+  intelOverview,
+  listModelProviders,
+  configureModelProvider,
+  provisionModelCredentials,
+  disableModelProvider,
+  generateBrief,
+  listBriefs,
+  getBrief,
+  type Brief,
+} from "@offensor/intel-ai";
+import {
   orgPosture,
   consolidatedFindings,
   riskPrioritisation,
@@ -412,6 +423,10 @@ function commandResource(orgId: OrgId) {
 
 function integrationsResource(orgId: OrgId) {
   return { type: "integrations" as const, attributes: { orgId } };
+}
+
+function intelResource(orgId: OrgId) {
+  return { type: "intel" as const, attributes: { orgId } };
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -2535,6 +2550,126 @@ export function buildRouter(services: AppServices): Router {
       if (limit && Number.isFinite(Number(limit))) filter.limit = Number(limit);
       const findings = await listIntegrationFindings(ctx.auth.tenant, filter);
       return json(200, { findings });
+    }),
+  });
+
+  // --- AI threat-intelligence (M8.4) ---------------------------------------
+  // An epistemically honest layer: the shipped engine is DETERMINISTIC and
+  // produces typed, cited claims over real DarkWatch intel and integration
+  // findings — it never fabricates facts, sources, attribution or certainty.
+  // An external model provider is OPTIONAL and awaiting-credentials until an
+  // operator provisions an opaque handle; a model only ever re-narrates.
+  const INTEL_BRIEF_KINDS: readonly string[] = ["exposure_brief", "correlation_brief"];
+
+  router.add({
+    method: "GET",
+    pattern: "/intel/overview",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", intelResource(ctx.auth.orgId));
+      const overview = await intelOverview(ctx.auth.tenant);
+      return json(200, { overview });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/intel/providers",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", intelResource(ctx.auth.orgId));
+      const providers = await listModelProviders(ctx.auth.tenant);
+      return json(200, { providers });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/intel/providers/:key/configure",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      // Connecting a model provider is a governance action (admin/owner).
+      authorize(ctx.auth.subject, "manage", intelResource(ctx.auth.orgId));
+      const provider = await configureModelProvider(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.key!,
+      );
+      return json(200, { provider });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/intel/providers/:key/provision",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", intelResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const provider = await provisionModelCredentials(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.key!,
+        reqStr(b, "credentialRef"),
+      );
+      return json(200, { provider });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/intel/providers/:key/disable",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", intelResource(ctx.auth.orgId));
+      await disableModelProvider(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.key!,
+      );
+      return json(200, { disabled: true });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/intel/briefs",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", intelResource(ctx.auth.orgId));
+      const kind = ctx.query.get("kind");
+      const limit = ctx.query.get("limit");
+      const briefs = await listBriefs(ctx.auth.tenant, {
+        ...(kind && INTEL_BRIEF_KINDS.includes(kind) ? { kind: kind as Brief["kind"] } : {}),
+        ...(limit && Number.isFinite(Number(limit)) ? { limit: Number(limit) } : {}),
+      });
+      return json(200, { briefs });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/intel/briefs",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      // Generating a brief runs the deterministic engine over real records.
+      authorize(ctx.auth.subject, "create", intelResource(ctx.auth.orgId));
+      const b = ctx.body && typeof ctx.body === "object" ? (ctx.body as Record<string, unknown>) : {};
+      const kind = typeof b.kind === "string" && INTEL_BRIEF_KINDS.includes(b.kind)
+        ? (b.kind as Brief["kind"]) : "exposure_brief";
+      const brief = await generateBrief(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        kind,
+      );
+      return json(200, { brief });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/intel/briefs/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", intelResource(ctx.auth.orgId));
+      const brief = await getBrief(ctx.auth.tenant, ctx.params.id!);
+      return json(200, { brief });
     }),
   });
 

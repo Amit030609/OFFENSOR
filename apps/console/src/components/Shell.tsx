@@ -87,6 +87,13 @@ export const PRODUCTS: ProductDef[] = [
     ],
   },
   {
+    key: "intel", label: "Threat intel", to: "#/intel", available: true,
+    nav: [
+      { to: "#/intel", label: "Briefs", icon: "⚑" },
+      { to: "#/intel/providers", label: "Model providers", icon: "◇" },
+    ],
+  },
+  {
     key: "darkwatch", label: "DarkWatch", to: "#/darkwatch", available: true,
     nav: [
       { to: "#/darkwatch", label: "Exposure dashboard", icon: "◴" },
