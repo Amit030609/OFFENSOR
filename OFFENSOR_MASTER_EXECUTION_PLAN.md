@@ -47,6 +47,7 @@ crypto on Node built-ins. **233 automated tests green** at the time of writing
 | 9 | **Compliance Hub** | `@offensor/compliance` | `/compliance/*` | `apps/console` | ✅ backend+API+tests (12+API) + console UI |
 | 10 | **Partners** | `@offensor/partners` | `/partners/*` | `apps/console` | ✅ backend+API+tests (19+8) + console UI (portfolio + customer-controlled delegation; no RLS bypass) |
 | 11 | **DarkWatch** | `@offensor/darkwatch` | `/darkwatch/*` | `apps/console` | ✅ backend+API+tests (22+5) + console UI (4 screens). Lawful provider framework (11 licensed + simulated demo); real providers awaiting credentials, demo data flagged; no cleartext creds; ADR-014 |
+| 12 | **Command Centre** | `@offensor/command` | `/command/*` | `apps/console` | ✅ M9: read-only composition over every product — unified overview (exec⇄technical), consolidated findings, transparent risk prioritisation, cross-product search, persisted real-event notifications + append-only remediation tracking. backend+API+tests (14+7) + console UI (6 screens); migration 0015 (RLS-forced); reuses each product's read model, invents no data. See `docs/COMMAND_CENTRE.md` |
 
 ### Security domains (assessment coverage, via Engine safe modules)
 Web & API ✅ · Identity & Cloud ✅ · AI Agents ✅ (scope-gated) · Quantum
@@ -90,7 +91,7 @@ evidence-schema ┴─> proof ─┬─> engine ──────────�
 | Labs → Engine/Proof | advisories keyed to Engine assessment domains; may cite the org's own signed Proof evidence ✅ |
 | Sovereign → platform | governs residency/deployment declarations, flags out-of-region subprocessors, renders a deployment config artifact (honest: declared/attested, not enforced here) ✅ |
 | DarkWatch → Partners | `darkwatch` is a delegatable product; customers grant partners revocable, audited read access under the same delegation model ✅ |
-| DarkWatch → Command Centre | exposure findings feed the unified org risk view; deep cross-product correlation (exposure ↔ Engine finding ↔ Proof evidence) deferred to M9 (not claimed) ⬜ |
+| DarkWatch → Command Centre | exposure findings feed the unified org risk view via the Command Centre's consolidated findings, risk prioritisation and posture panels ✅ (M9). AI-assisted cross-product correlation (exposure ↔ Engine finding ↔ Proof evidence) remains deferred to the AI threat-intel layer ⬜ |
 
 ---
 
