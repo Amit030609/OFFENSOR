@@ -4,8 +4,10 @@
  * truthfully as shipped) and the route/meta table that drives SEO.
  */
 import { describe, it, expect } from "vitest";
-import { PRODUCTS, PRODUCT_GROUPS, productsInGroup, SECURITY_DOMAINS } from "../src/content/products.js";
+import { PRODUCTS, PRODUCT_GROUPS, productsInGroup, SECURITY_DOMAINS, PRODUCT_BY_KEY } from "../src/content/products.js";
 import { ROUTES, matchRoute, allPaths, NOT_FOUND } from "../src/site/routes.js";
+import { SOLUTIONS } from "../src/content/solutions.js";
+import { INDUSTRIES } from "../src/content/industries.js";
 
 describe("product catalogue", () => {
   it("lists exactly the twelve shipped products", () => {
@@ -35,15 +37,53 @@ describe("product catalogue", () => {
   });
 });
 
+describe("solutions & industries content", () => {
+  it("defines solutions that reference only real, shipped products", () => {
+    expect(SOLUTIONS.length).toBeGreaterThanOrEqual(5);
+    for (const s of SOLUTIONS) {
+      expect(s.name.length).toBeGreaterThan(4);
+      expect(s.summary.length).toBeGreaterThan(40);
+      expect(s.problem.length).toBeGreaterThan(40);
+      expect(s.inadequacy.length).toBeGreaterThan(40);
+      expect(s.provides.length).toBeGreaterThan(40);
+      expect(s.how.length).toBeGreaterThanOrEqual(3);
+      expect(s.value.length).toBeGreaterThanOrEqual(3);
+      expect(s.products.length).toBeGreaterThanOrEqual(1);
+      for (const ref of s.products) expect(PRODUCT_BY_KEY[ref.key]).toBeDefined();
+    }
+  });
+
+  it("defines industries that reference only real, shipped products", () => {
+    expect(INDUSTRIES.length).toBeGreaterThanOrEqual(5);
+    for (const ind of INDUSTRIES) {
+      expect(ind.name.length).toBeGreaterThan(4);
+      expect(ind.summary.length).toBeGreaterThan(40);
+      expect(ind.context.length).toBeGreaterThan(40);
+      expect(ind.pressures.length).toBeGreaterThanOrEqual(3);
+      expect(ind.how.length).toBeGreaterThanOrEqual(3);
+      expect(ind.value.length).toBeGreaterThanOrEqual(3);
+      expect(ind.products.length).toBeGreaterThanOrEqual(1);
+      for (const ref of ind.products) expect(PRODUCT_BY_KEY[ref.key]).toBeDefined();
+    }
+  });
+});
+
 describe("routes & SEO meta", () => {
-  it("prerenders home, platform, contact and one page per product", () => {
+  it("prerenders home, platform, contact, products, solutions, industries and the deep pages", () => {
     const paths = allPaths();
     expect(paths).toContain("/");
     expect(paths).toContain("/platform");
     expect(paths).toContain("/contact");
+    expect(paths).toContain("/solutions");
+    expect(paths).toContain("/industries");
+    expect(paths).toContain("/technology");
+    expect(paths).toContain("/ai");
     for (const p of PRODUCTS) expect(paths).toContain(`/products/${p.key}`);
-    // 1 home + 1 platform + 1 contact + 12 products
-    expect(paths).toHaveLength(15);
+    for (const s of SOLUTIONS) expect(paths).toContain(`/solutions/${s.slug}`);
+    for (const i of INDUSTRIES) expect(paths).toContain(`/industries/${i.slug}`);
+    // home + platform + contact + technology + ai + solutions hub + industries hub
+    // + 12 products + N solutions + M industries
+    expect(paths).toHaveLength(7 + PRODUCTS.length + SOLUTIONS.length + INDUSTRIES.length);
   });
 
   it("gives every route a non-empty title and description", () => {

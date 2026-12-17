@@ -124,6 +124,18 @@ function Header() {
           <Link to="/platform" onNavigate={() => setMobile(false)}>
             Platform overview
           </Link>
+          <Link to="/solutions" onNavigate={() => setMobile(false)}>
+            Solutions
+          </Link>
+          <Link to="/industries" onNavigate={() => setMobile(false)}>
+            Industries
+          </Link>
+          <Link to="/technology" onNavigate={() => setMobile(false)}>
+            Technology
+          </Link>
+          <Link to="/ai" onNavigate={() => setMobile(false)}>
+            AI
+          </Link>
           <h4>Products</h4>
           {PRODUCTS.map((p) => (
             <Link key={p.key} to={`/products/${p.key}`} onNavigate={() => setMobile(false)}>
