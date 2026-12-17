@@ -145,7 +145,7 @@ Spec, acceptance criteria & dependency map: [`COMMAND_CENTRE.md`](COMMAND_CENTRE
 | Aggregation backend (`@offensor/command`) | ✅ | M9.1; read-only composition — orgPosture, consolidatedFindings, riskPrioritisation, crossProductSearch; reuses each product's read model, no duplication, honest `no_data`; RLS tenant isolation (5 tests) |
 | M9.1 merged to `main` + post-merge verified | ✅ | PR #15 → merge `225174e`; **364 tests, 0 failures**; typecheck + build clean pre- and post-merge on `main` |
 | Notifications + remediation tracking (persisted) | ✅ | M9.2; migration 0015 (3 tables ENABLE+FORCE RLS, remediation history append-only); real-event-only idempotent notifications; remediation lifecycle + audit (9 tests); clean+upgraded DB migration verified |
-| Command Centre API (`/command/*`) + RBAC | ⬜ | M9.3; role-aware exec/technical; findings/risk/search/notifications/remediation |
+| Command Centre API (`/command/*`) + RBAC | ✅ | M9.3; 13 routes, all auth+RBAC+ABAC; role-aware exec/technical; findings/risk/search/notifications(sync/read)/remediation; 7 API tests (401, RBAC, tenant isolation); suite 380 green |
 | Command Centre console + demo seed + review | ⬜ | M9.4; unified overview (exec⇄technical), findings, risk, search, remediation board, alerts; desktop+mobile |
 | Notifications / alert delivery (email/webhook/SIEM) | ⬜ | M9.2 persists; external delivery channels later |
 

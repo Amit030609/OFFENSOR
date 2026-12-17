@@ -122,9 +122,23 @@ fabricated for an empty org); tenant isolation test; full suite green.
 
 ---
 
-### M9.3 — Command Centre API (`/command/*`)
+### M9.3 — Command Centre API (`/command/*`) — ✅ IMPLEMENTED
 
 **Depends on:** M9.1, M9.2. **Blocks:** M9.4.
+
+Delivered — 13 routes under `/command/*`, every one `requireAuth` + `authorize(...)` (RBAC+ABAC):
+`GET /command/overview?view=` (role-aware executive/technical hint; same tenant-scoped data either
+way), `GET /command/findings` (filterable), `GET /command/risk`, `GET /command/search?q=`,
+`GET /command/notifications` + `POST .../sync` + `POST .../read-all` + `POST .../:id/read`,
+`GET /command/remediation` + `POST /command/remediation` + `GET .../:id` + `POST .../:id/status`.
+New `command:*` RBAC permissions: read for every role down to `viewer`; `create`/`update`
+(remediation + notification sync) for operator and above. A `commandResource(orgId)` is scoped by
+the existing `deny-cross-tenant` ABAC baseline.
+
+**Verified:** 7 API tests against the real HTTP server + DB — unauthenticated → 401; honest empty
+posture; full overview→findings→risk→search→notifications→remediation journey on real seeded data;
+role-aware view default + query override; RBAC (viewer read-only, operator can track); invalid
+remediation source → 400; tenant isolation. Full suite **380 passing, 0 failures**.
 
 Routes (all `requireAuth`, RBAC + ABAC + audit):
 - `GET /command/overview?view=executive|technical` — role-aware `orgPosture` projection.

@@ -483,6 +483,9 @@ importers:
       '@offensor/audit':
         specifier: workspace:*
         version: link:../../packages/audit
+      '@offensor/command':
+        specifier: workspace:*
+        version: link:../../packages/command
       '@offensor/compliance':
         specifier: workspace:*
         version: link:../../packages/compliance

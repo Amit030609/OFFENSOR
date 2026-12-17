@@ -212,6 +212,24 @@ import {
   type Verification as DarkwatchVerification,
   type CaseStatus as DarkwatchCaseStatus,
 } from "@offensor/darkwatch";
+import {
+  orgPosture,
+  consolidatedFindings,
+  riskPrioritisation,
+  crossProductSearch,
+  syncNotifications,
+  listNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
+  createRemediation,
+  updateRemediationStatus,
+  listRemediation,
+  remediationDetail,
+  type FindingsFilter,
+  type ProductKey as CommandProductKey,
+  type Severity as CommandSeverity,
+  type RemediationStatus,
+} from "@offensor/command";
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
@@ -358,6 +376,10 @@ function partnersResource(orgId: OrgId) {
 
 function darkwatchResource(orgId: OrgId) {
   return { type: "darkwatch" as const, attributes: { orgId } };
+}
+
+function commandResource(orgId: OrgId) {
+  return { type: "command" as const, attributes: { orgId } };
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -2272,6 +2294,213 @@ export function buildRouter(services: AppServices): Router {
         },
       );
       return json(201, { event });
+    }),
+  });
+
+  // --- Command Centre (M9) -------------------------------------------------
+  // A read-only composition over every product, plus persisted notifications
+  // and remediation tracking. All reads run under the caller's tenant (RLS);
+  // sensitive cross-product material is already redacted by the owning product.
+  // The executive/technical split is a PRESENTATION hint only — the server
+  // returns the same tenant-scoped data either way; it never widens access.
+
+  const COMMAND_PRODUCTS: readonly string[] = [
+    "proof", "engine", "arena", "forecast", "compliance",
+    "trust", "sovereign", "elite", "labs", "partners", "darkwatch",
+  ];
+  const COMMAND_SEVERITIES: readonly string[] = ["critical", "high", "medium", "low", "info"];
+  const COMMAND_FINDING_STATUSES: readonly string[] = ["open", "in_progress", "resolved", "accepted", "informational"];
+  const REMEDIATION_STATUS_VALUES: readonly string[] = ["open", "in_progress", "blocked", "resolved", "accepted"];
+
+  const defaultViewFor = (role: string): "executive" | "technical" =>
+    (role === "owner" || role === "admin") ? "executive" : "technical";
+
+  router.add({
+    method: "GET",
+    pattern: "/command/overview",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", commandResource(ctx.auth.orgId));
+      const requested = ctx.query.get("view");
+      const view = requested === "executive" || requested === "technical"
+        ? requested
+        : defaultViewFor(ctx.auth.role);
+      const posture = await orgPosture(ctx.auth.tenant);
+      return json(200, { view, posture });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/command/findings",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", commandResource(ctx.auth.orgId));
+      const q = ctx.query;
+      const filter: FindingsFilter = {};
+      const product = q.get("product");
+      if (product && COMMAND_PRODUCTS.includes(product)) filter.product = product as CommandProductKey;
+      const severity = q.get("severity");
+      if (severity && COMMAND_SEVERITIES.includes(severity)) filter.severity = severity as CommandSeverity;
+      const status = q.get("status");
+      if (status && COMMAND_FINDING_STATUSES.includes(status)) filter.status = status as NonNullable<FindingsFilter["status"]>;
+      if (q.get("includeSimulated") === "false") filter.includeSimulated = false;
+      const limit = q.get("limit");
+      if (limit && Number.isFinite(Number(limit))) filter.limit = Number(limit);
+      const findings = await consolidatedFindings(ctx.auth.tenant, filter);
+      return json(200, { findings });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/command/risk",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", commandResource(ctx.auth.orgId));
+      const limitRaw = ctx.query.get("limit");
+      const limit = limitRaw && Number.isFinite(Number(limitRaw)) ? Number(limitRaw) : undefined;
+      const risk = await riskPrioritisation(ctx.auth.tenant, limit);
+      return json(200, { risk });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/command/search",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", commandResource(ctx.auth.orgId));
+      const query = ctx.query.get("q") ?? "";
+      const result = await crossProductSearch(ctx.auth.tenant, query);
+      return json(200, { result });
+    }),
+  });
+
+  // Notifications ----------------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/command/notifications",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", commandResource(ctx.auth.orgId));
+      const unreadOnly = ctx.query.get("unread") === "true";
+      const limitRaw = ctx.query.get("limit");
+      const notifications = await listNotifications(ctx.auth.tenant, {
+        unreadOnly,
+        ...(limitRaw && Number.isFinite(Number(limitRaw)) ? { limit: Number(limitRaw) } : {}),
+      });
+      return json(200, { notifications });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/command/notifications/sync",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", commandResource(ctx.auth.orgId));
+      const result = await syncNotifications({ ...ctx.auth.tenant, principal: ctx.auth.principal });
+      return json(200, { synced: result });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/command/notifications/read-all",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", commandResource(ctx.auth.orgId));
+      const result = await markAllNotificationsRead(ctx.auth.tenant);
+      return json(200, { result });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/command/notifications/:id/read",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", commandResource(ctx.auth.orgId));
+      await markNotificationRead(ctx.auth.tenant, ctx.params.id!);
+      return json(200, { ok: true });
+    }),
+  });
+
+  // Remediation ------------------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/command/remediation",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", commandResource(ctx.auth.orgId));
+      const q = ctx.query;
+      const filter: { status?: RemediationStatus; severity?: CommandSeverity; limit?: number } = {};
+      const status = q.get("status");
+      if (status && REMEDIATION_STATUS_VALUES.includes(status)) filter.status = status as RemediationStatus;
+      const severity = q.get("severity");
+      if (severity && COMMAND_SEVERITIES.includes(severity)) filter.severity = severity as CommandSeverity;
+      const limit = q.get("limit");
+      if (limit && Number.isFinite(Number(limit))) filter.limit = Number(limit);
+      const board = await listRemediation(ctx.auth.tenant, filter);
+      return json(200, { board });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/command/remediation",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", commandResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const sourceProduct = reqStr(b, "sourceProduct");
+      if (sourceProduct !== "proof" && sourceProduct !== "darkwatch") {
+        return json(400, { error: "sourceProduct must be proof or darkwatch" });
+      }
+      const item = await createRemediation(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          sourceProduct,
+          sourceRef: reqStr(b, "sourceRef"),
+          title: reqStr(b, "title"),
+          ...(typeof b.severity === "string" ? { severity: b.severity as CommandSeverity } : {}),
+          ...(typeof b.ownerUserId === "string" ? { ownerUserId: b.ownerUserId } : {}),
+          ...(typeof b.dueAt === "string" ? { dueAt: b.dueAt } : {}),
+        },
+      );
+      return json(201, { item });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/command/remediation/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", commandResource(ctx.auth.orgId));
+      const detail = await remediationDetail(ctx.auth.tenant, ctx.params.id!);
+      return json(200, detail);
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/command/remediation/:id/status",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "update", commandResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const item = await updateRemediationStatus(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        {
+          status: reqStr(b, "status") as RemediationStatus,
+          ...(typeof b.note === "string" ? { note: b.note } : {}),
+          ...(typeof b.ownerUserId === "string" ? { ownerUserId: b.ownerUserId } : {}),
+        },
+      );
+      return json(200, { item });
     }),
   });
 
