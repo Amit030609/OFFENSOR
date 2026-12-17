@@ -130,6 +130,7 @@ _Last updated: 2026-12-17 · whole monorepo gate: typecheck + build + **359 test
 | No-cleartext-credentials + severity≠confidence | ✅ | M8.1; `sanitiseIndicators` refuses secrets; distinct fields/columns (tested) |
 | DarkWatch API (17 routes) + RBAC | ✅ | M8.2; auth/RBAC/ABAC/audit; provider connect = manage; sensitive redaction server-side (5 API tests) |
 | DarkWatch console (4 screens, desktop+mobile) | ✅ | M8.2; dashboard, monitoring, intelligence, cases & response; demo-data labelled; visual review 21–24 |
+| DarkWatch M8.2 merged to `main` + post-merge verified | ✅ | PR #13 → merge `cc7d22b`; 359 tests, clean-DB migration, live isolation + API checks on `main` |
 | DarkWatch in demo seed + Partners delegation | ✅ | M8.2; Meridian monitors + simulated collection + contained case; `darkwatch` delegatable product |
 | Licensed intelligence provider integrations (live) | 🚧 | Needs provider credentials + commercial agreements; boundary + fixtures in place |
 | AI threat-intelligence layer (cited, no fabrication) | ⬜ | M8.4 / M11 |

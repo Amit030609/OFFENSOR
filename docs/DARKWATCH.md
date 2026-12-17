@@ -184,3 +184,31 @@ Visual review: all four screens captured at desktop (1440×900) and mobile
   intelligence (M8.4 / M11, cited, no fabrication); deep cross-product attack-path
   correlation and the unified command-centre surface (M9); notification/alert
   delivery channels (email/webhook/SIEM) beyond in-app (M8.5+).
+
+---
+
+## Release record (M8.2)
+
+- **Merged PR:** [#13](https://github.com/Amit030609/OFFENSOR/pull/13) → `main`
+  (merge method: merge commit; no force-push; required CI green pre-merge).
+- **Merge commit:** `cc7d22b` (M8.1 foundation shipped earlier in PR #12, merge
+  `e2d7edd`).
+- **Post-merge verification on `main`:**
+  - typecheck + production build: clean.
+  - Full suite: **359 tests** passing, 0 failures.
+  - Migrations: all 14 apply cleanly on a fresh database; the upgraded database
+    carries all five DarkWatch tables with `rowsecurity=true, force=true`.
+  - Live API: overview / intel / providers / cases return correct data-backed
+    responses; admin sees sensitive intel; providers report 1 connected
+    (simulated demo) + 11 not-connected (honest).
+  - Live tenant isolation: a second org (Aegis partner) sees 0 monitors / 0
+    intel / 0 cases; unauthenticated requests return 401.
+  - All four console screens re-captured on `main`, desktop + mobile.
+- **Production-readiness assessment:** the **DarkWatch product foundation** is
+  release-ready — functional, tested, isolated, honest. It is **not** a live
+  intelligence feed: real licensed-provider integrations remain an external
+  dependency (credentials + commercial agreements) and are transparently shown
+  as not connected until then. No live customer intelligence is produced today;
+  only clearly-labelled simulated demonstration data.
+- **Known limitation:** the top-nav product switcher truncates the 12th product
+  label at 1440px; a redesigned global navigation is planned for M9.
