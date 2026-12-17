@@ -1,0 +1,28 @@
+{
+  "name": "@offensor/command",
+  "version": "0.1.0",
+  "description": "Offensor Command Centre: a read-only, cross-product aggregation layer. Composes each product's own read model into one organisation-wide security posture, a consolidated findings list, transparent risk prioritisation and cross-product search. It invents no data and duplicates no business logic.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "private": true,
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@offensor/platform-core": "workspace:*",
+    "@offensor/data": "workspace:*",
+    "@offensor/proof": "workspace:*",
+    "@offensor/arena": "workspace:*",
+    "@offensor/compliance": "workspace:*",
+    "@offensor/trust": "workspace:*",
+    "@offensor/sovereign": "workspace:*",
+    "@offensor/darkwatch": "workspace:*"
+  },
+  "devDependencies": { "@types/node": "^22.10.7", "vitest": "^3.0.5" }
+}
