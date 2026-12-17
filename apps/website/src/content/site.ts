@@ -24,6 +24,9 @@ export interface NavItem {
 export const PRIMARY_NAV: NavItem[] = [
   { label: "Platform", to: "/platform" },
   { label: "Products", to: "/platform#products" },
+  { label: "Solutions", to: "/solutions" },
+  { label: "Industries", to: "/industries" },
+  { label: "Technology", to: "/technology" },
 ];
 
 /** The products mega-menu, grouped exactly as the ecosystem is organised. */
@@ -45,33 +48,51 @@ export function footerColumns(): FooterColumn[] {
       heading: "Platform",
       links: [
         { label: "Platform overview", to: "/platform" },
+        { label: "Technology", to: "/technology" },
+        { label: "AI", to: "/ai" },
         { label: "Command Centre", to: "/products/command" },
         { label: "Proof — evidence", to: "/products/proof" },
-        { label: "Engine — assessment", to: "/products/engine" },
       ],
     },
     {
       heading: "Products",
       links: [
+        { label: "Engine — assessment", to: "/products/engine" },
         { label: "Arena", to: "/products/arena" },
         { label: "Forecast", to: "/products/forecast" },
         { label: "Compliance Hub", to: "/products/compliance" },
-        { label: "Trust Centre", to: "/products/trust" },
         { label: "DarkWatch", to: "/products/darkwatch" },
       ],
     },
     {
-      heading: "Delivery",
+      heading: "Solutions",
       links: [
-        { label: "Elite engagements", to: "/products/elite" },
-        { label: "Partners & MSSP", to: "/products/partners" },
-        { label: "Sovereign deployment", to: "/products/sovereign" },
-        { label: "Labs research", to: "/products/labs" },
+        { label: "Continuous validation", to: "/solutions/continuous-validation" },
+        { label: "Provable compliance", to: "/solutions/provable-compliance" },
+        { label: "Exposure management", to: "/solutions/exposure-management" },
+        { label: "Security for AI", to: "/solutions/ai-security" },
+        { label: "All solutions", to: "/solutions" },
+      ],
+    },
+    {
+      heading: "Industries",
+      links: [
+        { label: "Financial services", to: "/industries/financial-services" },
+        { label: "Government", to: "/industries/government" },
+        { label: "Critical infrastructure", to: "/industries/critical-infrastructure" },
+        { label: "Healthcare", to: "/industries/healthcare" },
+        { label: "All industries", to: "/industries" },
       ],
     },
     {
       heading: "Company",
-      links: [{ label: "Request a demo", to: "/contact" }],
+      links: [
+        { label: "Sovereign deployment", to: "/products/sovereign" },
+        { label: "Partners & MSSP", to: "/products/partners" },
+        { label: "Elite engagements", to: "/products/elite" },
+        { label: "Labs research", to: "/products/labs" },
+        { label: "Request a demo", to: "/contact" },
+      ],
     },
   ];
 }

@@ -9,7 +9,13 @@ import { Platform } from "../pages/Platform.js";
 import { ProductPage } from "../pages/ProductPage.js";
 import { Contact } from "../pages/Contact.js";
 import { NotFound } from "../pages/NotFound.js";
+import { SolutionsHub, SolutionPage } from "../pages/Solutions.js";
+import { IndustriesHub, IndustryPage } from "../pages/Industries.js";
+import { Technology } from "../pages/Technology.js";
+import { AI } from "../pages/AI.js";
 import { PRODUCTS } from "../content/products.js";
+import { SOLUTIONS } from "../content/solutions.js";
+import { INDUSTRIES } from "../content/industries.js";
 import { SITE } from "../content/site.js";
 
 export interface RouteMeta {
@@ -35,6 +41,26 @@ const productRoutes: RouteDef[] = PRODUCTS.map((p) => ({
   },
 }));
 
+const solutionRoutes: RouteDef[] = SOLUTIONS.map((s) => ({
+  path: `/solutions/${s.slug}`,
+  element: <SolutionPage slug={s.slug} />,
+  meta: {
+    title: `${s.name} — ${s.tagline} · ${SITE.name}`,
+    description: s.summary,
+    ogType: "article",
+  },
+}));
+
+const industryRoutes: RouteDef[] = INDUSTRIES.map((i) => ({
+  path: `/industries/${i.slug}`,
+  element: <IndustryPage slug={i.slug} />,
+  meta: {
+    title: `${i.name} — ${i.tagline} · ${SITE.name}`,
+    description: i.summary,
+    ogType: "article",
+  },
+}));
+
 export const ROUTES: RouteDef[] = [
   {
     path: "/",
@@ -54,6 +80,44 @@ export const ROUTES: RouteDef[] = [
     },
   },
   ...productRoutes,
+  {
+    path: "/solutions",
+    element: <SolutionsHub />,
+    meta: {
+      title: `Solutions — start from the outcome you need · ${SITE.name}`,
+      description:
+        "Offensor solutions by security outcome: continuous validation, provable compliance, exposure management, authorised offensive assessment, a unified operating picture, and security for AI systems.",
+    },
+  },
+  ...solutionRoutes,
+  {
+    path: "/industries",
+    element: <IndustriesHub />,
+    meta: {
+      title: `Industries — built for the pressures of your sector · ${SITE.name}`,
+      description:
+        "How Offensor's shipped capabilities apply to financial services, government, critical infrastructure, healthcare and technology — mapped to real products, with no invented sector claims.",
+    },
+  },
+  ...industryRoutes,
+  {
+    path: "/technology",
+    element: <Technology />,
+    meta: {
+      title: `Technology & architecture — engineered so outcomes are provable · ${SITE.name}`,
+      description:
+        "Offensor's architecture: shared foundations, forced tenant isolation (RLS), RBAC/ABAC, signed and verifiable evidence (SHA-256, Merkle, Ed25519), authorised orchestration behind a safety kernel, and immutable audit.",
+    },
+  },
+  {
+    path: "/ai",
+    element: <AI />,
+    meta: {
+      title: `AI — used with discipline, not as decoration · ${SITE.name}`,
+      description:
+        "How Offensor treats AI: as a security surface you assess through Engine's scope-gated AI Agents domain, and as a tool used carefully inside the platform — grounded, cited, and never fabricating.",
+    },
+  },
   {
     path: "/contact",
     element: <Contact />,
