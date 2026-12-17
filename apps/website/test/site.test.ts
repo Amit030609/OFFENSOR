@@ -8,6 +8,7 @@ import { PRODUCTS, PRODUCT_GROUPS, productsInGroup, SECURITY_DOMAINS, PRODUCT_BY
 import { ROUTES, matchRoute, allPaths, NOT_FOUND } from "../src/site/routes.js";
 import { SOLUTIONS } from "../src/content/solutions.js";
 import { INDUSTRIES } from "../src/content/industries.js";
+import { structuredData } from "../src/site/structured-data.js";
 
 describe("product catalogue", () => {
   it("lists exactly the twelve shipped products", () => {
@@ -100,5 +101,37 @@ describe("routes & SEO meta", () => {
   it("matches / to home and unknown paths to the 404 route", () => {
     expect(matchRoute("/")).toBe(ROUTES[0]);
     expect(matchRoute("/does-not-exist")).toBe(NOT_FOUND);
+  });
+});
+
+describe("structured data (JSON-LD)", () => {
+  function parse(path: string) {
+    const html = structuredData(path);
+    const m = html.match(/<script type="application\/ld\+json">([\s\S]*)<\/script>/);
+    expect(m).not.toBeNull();
+    const raw = m![1]!.replace(/\\u003c/g, "<").replace(/\\u003e/g, ">").replace(/\\u0026/g, "&");
+    return JSON.parse(raw) as { "@graph": { "@type": string; itemListElement?: unknown[] }[] };
+  }
+
+  it("emits Organization and WebSite on every page", () => {
+    const graph = parse("/")["@graph"];
+    const types = graph.map((n) => n["@type"]);
+    expect(types).toContain("Organization");
+    expect(types).toContain("WebSite");
+  });
+
+  it("adds a breadcrumb trail on nested pages but not on home", () => {
+    expect(parse("/")["@graph"].some((n) => n["@type"] === "BreadcrumbList")).toBe(false);
+    const crumb = parse("/solutions/continuous-validation")["@graph"].find((n) => n["@type"] === "BreadcrumbList");
+    expect(crumb).toBeDefined();
+    // Home > Solutions > Continuous security validation
+    expect(crumb!.itemListElement).toHaveLength(3);
+  });
+
+  it("escapes angle brackets so the JSON payload cannot break out of the script tag", () => {
+    const html = structuredData("/");
+    const inner = html.replace(/^<script type="application\/ld\+json">/, "").replace(/<\/script>$/, "");
+    // The JSON payload itself must contain no raw angle brackets or ampersands.
+    expect(inner).not.toMatch(/[<>&]/);
   });
 });
