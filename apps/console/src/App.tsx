@@ -23,6 +23,10 @@ import { AdvisoryDetail } from "./screens/labs/AdvisoryDetail.js";
 import { Sovereign } from "./screens/sovereign/Sovereign.js";
 import { PartnerPortfolio } from "./screens/partners/PartnerPortfolio.js";
 import { PartnerAccess } from "./screens/partners/PartnerAccess.js";
+import { Dashboard as DarkwatchDashboard } from "./screens/darkwatch/Dashboard.js";
+import { Monitoring as DarkwatchMonitoring } from "./screens/darkwatch/Monitoring.js";
+import { Intelligence as DarkwatchIntelligence } from "./screens/darkwatch/Intelligence.js";
+import { Cases as DarkwatchCases } from "./screens/darkwatch/Cases.js";
 
 const ROUTES: Route[] = [
   { path: "/", render: () => <Overview /> },
@@ -44,6 +48,10 @@ const ROUTES: Route[] = [
   { path: "/sovereign", render: () => <Sovereign /> },
   { path: "/partners", render: () => <PartnerPortfolio /> },
   { path: "/partners/access", render: () => <PartnerAccess /> },
+  { path: "/darkwatch", render: () => <DarkwatchDashboard /> },
+  { path: "/darkwatch/monitoring", render: () => <DarkwatchMonitoring /> },
+  { path: "/darkwatch/intel", render: () => <DarkwatchIntelligence /> },
+  { path: "/darkwatch/cases", render: () => <DarkwatchCases /> },
 ];
 
 function SoonProduct({ which }: { which: string }) {

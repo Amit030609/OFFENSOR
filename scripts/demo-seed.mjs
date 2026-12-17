@@ -31,6 +31,7 @@ const { createEngagement, advanceEngagement, addMilestone, setMilestoneStatus, a
 const { createAdvisory, setAdvisoryStatus } = await import(d("packages/labs/dist/index.js"));
 const { upsertResidencyProfile, addProcessingRecord, addSubprocessor } = await import(d("packages/sovereign/dist/index.js"));
 const { requestPartnerLink, approvePartnerLink, grantDelegation } = await import(d("packages/partners/dist/index.js"));
+const { createMonitor, connectProvider, runCollection, listIntel, openCase, recordResponseAction, setCaseStatus } = await import(d("packages/darkwatch/dist/index.js"));
 
 const DEMO = {
   orgName: "Meridian Financial (Demo)",
@@ -415,6 +416,44 @@ async function main() {
     expiresAt: new Date(now.getTime() + 90 * 86400_000).toISOString(),
   });
   console.log(`[seed]   delegation ${delegation.id} → proof:[${delegation.actions.join(",")}], expires in 90d`);
+
+  // ---- DarkWatch: monitoring config + (simulated) exposure intelligence ------
+  // No licensed provider is connected, so collection runs against the built-in
+  // simulated demo source only. Every record it produces is flagged simulated
+  // and is clearly labelled as demonstration data in the console.
+  console.log("[seed] configuring DarkWatch monitors + connecting the simulated demo source…");
+  await createMonitor(pctx, { kind: "organisation_name", value: "Meridian Financial", label: "Brand & organisation", categories: ["dark_web_exposure", "brand_protection", "threat_actor"] });
+  await createMonitor(pctx, { kind: "domain", value: "meridian-demo.example", label: "Primary domain", categories: ["credential_exposure", "dark_web_exposure", "ransomware_leak"] });
+  await createMonitor(pctx, { kind: "email_domain", value: "meridian-demo.offensor.com", label: "Corporate email domain", categories: ["credential_exposure", "deep_web_intel"] });
+  const simProvider = await connectProvider(pctx, "simulated_demo");
+  console.log(`[seed]   simulated demo source → ${simProvider.status}`);
+  const collection = await runCollection(pctx);
+  console.log(`[seed]   collection → ${collection.collected} simulated finding(s) across ${collection.monitorsQueried} monitor(s)`);
+
+  // Open and work an investigation case over the highest-signal finding.
+  const intelPage = await listIntel(pctx, { category: "credential_exposure", limit: 1 });
+  if (intelPage.items.length > 0) {
+    const topFinding = intelPage.items[0];
+    const dwCase = await openCase(pctx, {
+      title: `Investigate: ${topFinding.title}`,
+      severity: topFinding.severity,
+      summary: "Simulated credential-exposure finding opened for the demo investigation workflow.",
+      intelIds: [topFinding.id],
+    });
+    await recordResponseAction(pctx, dwCase.id, { action: "security_team_notified", note: "Security team paged; triage started (demo)." });
+    await recordResponseAction(pctx, dwCase.id, { action: "credential_reset_requested", note: "Reset requested for potentially affected accounts (demo)." });
+    await setCaseStatus(pctx, dwCase.id, "contained");
+    console.log(`[seed]   case ${dwCase.id} → contained, 2 guided-response actions recorded`);
+  }
+
+  // Extend the partner delegation to DarkWatch so the ecosystem link is complete.
+  const dwDelegation = await grantDelegation(pctx, {
+    partnerOrgId: partnerOrg.id,
+    product: "darkwatch",
+    actions: ["read"],
+    expiresAt: new Date(now.getTime() + 90 * 86400_000).toISOString(),
+  });
+  console.log(`[seed]   delegation ${dwDelegation.id} → darkwatch:[${dwDelegation.actions.join(",")}], expires in 90d`);
 
   console.log("\n[seed] done.");
   console.log(`[seed]   org:     ${org.name}  (${org.id})`);

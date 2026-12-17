@@ -106,6 +106,12 @@ async function run(device, suffix, size) {
   // partner links, granted delegations and the cross-tenant access history.
   await shoot(page, "#/partners/access", `19-partners-access-${suffix}.png`);
 
+  // DarkWatch — external exposure & threat intelligence (simulated demo data).
+  await shoot(page, "#/darkwatch", `21-darkwatch-dashboard-${suffix}.png`);
+  await shoot(page, "#/darkwatch/monitoring", `22-darkwatch-monitoring-${suffix}.png`);
+  await shoot(page, "#/darkwatch/intel", `23-darkwatch-intel-${suffix}.png`);
+  await shoot(page, "#/darkwatch/cases", `24-darkwatch-cases-${suffix}.png`);
+
   await browser.close();
 }
 

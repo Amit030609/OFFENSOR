@@ -332,6 +332,87 @@ export interface AccessHistoryEntry {
   resourceId: string | null; outcome: string; metadata: Record<string, unknown>; at: string;
 }
 
+// ---- DarkWatch ------------------------------------------------------------
+export type IntelCategory =
+  | "dark_web_exposure" | "deep_web_intel" | "credential_exposure" | "ransomware_leak"
+  | "brand_protection" | "threat_actor" | "supply_chain" | "ioc";
+export const INTEL_CATEGORIES: IntelCategory[] = [
+  "dark_web_exposure", "deep_web_intel", "credential_exposure", "ransomware_leak",
+  "brand_protection", "threat_actor", "supply_chain", "ioc",
+];
+export type MonitorKind =
+  | "organisation_name" | "domain" | "brand" | "email_domain"
+  | "executive" | "employee" | "supplier" | "ip_range" | "keyword";
+export const MONITOR_KINDS: MonitorKind[] = [
+  "organisation_name", "domain", "brand", "email_domain",
+  "executive", "employee", "supplier", "ip_range", "keyword",
+];
+export const PERSONAL_MONITOR_KINDS: MonitorKind[] = ["executive", "employee"];
+export type MonitorStatus = "active" | "paused";
+export type ProviderStatus = "not_connected" | "awaiting_credentials" | "connected" | "error" | "disabled";
+export type Confidence = "high" | "medium" | "low" | "unverified";
+export type Verification = "unverified" | "provider_reported" | "corroborated" | "confirmed";
+export type DataClassification2 = "public" | "restricted" | "sensitive";
+export type RecordType =
+  | "exposure_alert" | "provider_claim" | "ioc" | "corroborated_incident" | "analyst_conclusion" | "ai_inference";
+export type DwCaseStatus = "open" | "investigating" | "contained" | "resolved" | "false_positive";
+
+export interface DwMonitor {
+  id: string; kind: MonitorKind; value: string; label?: string;
+  categories: IntelCategory[]; status: MonitorStatus; consentAck: boolean;
+  createdBy?: string; createdAt: string; updatedAt: string;
+}
+export interface DwProvider {
+  providerKey: string; name: string; summary: string; categories: IntelCategory[];
+  provenance: string; requiresCredentials: boolean; coverageNote: string;
+  status: ProviderStatus; lastCollectionAt?: string; note?: string;
+  health?: { status: string; note: string };
+}
+export interface DwIndicator { type: string; value: string; note?: string }
+export interface DwIntel {
+  id: string; monitorId?: string; category: IntelCategory; recordType: RecordType;
+  title: string; summary?: string; providerKey: string; sourceRef?: string;
+  severity: Severity; confidence: Confidence; verification: Verification;
+  assetRef?: string; dataClassification: DataClassification2;
+  indicators: DwIndicator[]; metadata: Record<string, unknown>; simulated: boolean;
+  firstSeenAt?: string; lastSeenAt?: string; detectedAt: string; createdAt: string;
+}
+export interface DwIntelPage { items: DwIntel[]; total: number; limit: number; offset: number }
+export interface DwCase {
+  id: string; title: string; status: DwCaseStatus; severity: Severity;
+  ownerUserId?: string; summary?: string; intelIds: string[];
+  createdBy?: string; createdAt: string; updatedAt: string;
+}
+export interface DwCaseEvent {
+  id: string; caseId: string; kind: string; action?: string;
+  detail: Record<string, unknown>; actorId?: string; actorLabel?: string; at: string;
+}
+export interface DwCaseDetail { case: DwCase; events: DwCaseEvent[] }
+export interface DwCollectionSummary {
+  monitorsQueried: number; providersQueried: string[];
+  providersSkipped: { providerKey: string; reason: string }[];
+  collected: number; simulated: boolean;
+}
+export interface DarkwatchOverview {
+  monitors: { total: number; active: number };
+  providers: { connected: number; awaitingCredentials: number; total: number };
+  intel: {
+    total: number; newLast7d: number; simulated: number;
+    byCategory: Record<string, number>; bySeverity: Record<string, number>; byVerification: Record<string, number>;
+  };
+  cases: { open: number; total: number };
+  topExposures: {
+    id: string; title: string; category: IntelCategory; severity: Severity;
+    confidence: string; verification: string; simulated: boolean; detectedAt: string;
+  }[];
+  recommendedActions: string[];
+  simulatedOnly: boolean;
+  generatedAt: string;
+}
+export interface DwIntelFilter {
+  category?: IntelCategory; severity?: Severity; verification?: Verification; monitorId?: string; limit?: number; offset?: number;
+}
+
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
     super(message);
@@ -472,4 +553,37 @@ export const api = {
   grantDelegation: (body: { partnerOrgId: string; product: string; partnerUserId?: string; resourceId?: string; actions?: DelegationAction[]; expiresAt?: string }) => request<{ delegation: Delegation }>("POST", "/partners/granted", { body }),
   revokeDelegation: (id: string) => request<{ delegation: Delegation }>("POST", `/partners/granted/${id}/revoke`),
   partnerAccessHistory: () => request<{ history: AccessHistoryEntry[] }>("GET", "/partners/access-history"),
+
+  // darkwatch
+  darkwatchOverview: () => request<{ overview: DarkwatchOverview }>("GET", "/darkwatch/overview"),
+  darkwatchMonitors: () => request<{ monitors: DwMonitor[] }>("GET", "/darkwatch/monitors"),
+  createMonitor: (body: { kind: MonitorKind; value: string; label?: string; categories?: IntelCategory[]; consentAck?: boolean }) =>
+    request<{ monitor: DwMonitor }>("POST", "/darkwatch/monitors", { body }),
+  setMonitorStatus: (id: string, status: MonitorStatus) =>
+    request<{ monitor: DwMonitor }>("POST", `/darkwatch/monitors/${id}/status`, { body: { status } }),
+  deleteMonitor: (id: string) => request<{ deleted: boolean }>("DELETE", `/darkwatch/monitors/${id}`),
+  darkwatchProviders: () => request<{ providers: DwProvider[] }>("GET", "/darkwatch/providers"),
+  connectProvider: (key: string) => request<{ provider: DwProvider }>("POST", `/darkwatch/providers/${encodeURIComponent(key)}/connect`),
+  disconnectProvider: (key: string) => request<{ disconnected: boolean }>("POST", `/darkwatch/providers/${encodeURIComponent(key)}/disconnect`),
+  providerHealth: (key: string) => request<{ health: { status: string; note: string } }>("GET", `/darkwatch/providers/${encodeURIComponent(key)}/health`),
+  runCollection: (monitorId?: string) => request<{ summary: DwCollectionSummary }>("POST", "/darkwatch/collect", { body: monitorId ? { monitorId } : {} }),
+  darkwatchIntel: (filter: DwIntelFilter = {}) => {
+    const q = new URLSearchParams();
+    if (filter.category) q.set("category", filter.category);
+    if (filter.severity) q.set("severity", filter.severity);
+    if (filter.verification) q.set("verification", filter.verification);
+    if (filter.monitorId) q.set("monitorId", filter.monitorId);
+    if (filter.limit !== undefined) q.set("limit", String(filter.limit));
+    if (filter.offset !== undefined) q.set("offset", String(filter.offset));
+    const qs = q.toString();
+    return request<{ intel: DwIntelPage; sensitiveVisible: boolean }>("GET", `/darkwatch/intel${qs ? `?${qs}` : ""}`);
+  },
+  getIntel: (id: string) => request<{ record: DwIntel; sensitiveVisible: boolean }>("GET", `/darkwatch/intel/${id}`),
+  darkwatchCases: () => request<{ cases: DwCase[] }>("GET", "/darkwatch/cases"),
+  openCase: (body: { title: string; severity?: Severity; summary?: string; intelIds?: string[]; ownerUserId?: string }) =>
+    request<{ case: DwCase }>("POST", "/darkwatch/cases", { body }),
+  caseDetail: (id: string) => request<{ case: DwCaseDetail }>("GET", `/darkwatch/cases/${id}`),
+  setCaseStatus: (id: string, status: DwCaseStatus) => request<{ case: DwCase }>("POST", `/darkwatch/cases/${id}/status`, { body: { status } }),
+  recordResponse: (id: string, body: { action: string; note?: string; detail?: Record<string, unknown> }) =>
+    request<{ event: DwCaseEvent }>("POST", `/darkwatch/cases/${id}/response`, { body }),
 };

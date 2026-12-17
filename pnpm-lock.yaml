@@ -449,6 +449,9 @@ importers:
       '@offensor/compliance':
         specifier: workspace:*
         version: link:../../packages/compliance
+      '@offensor/darkwatch':
+        specifier: workspace:*
+        version: link:../../packages/darkwatch
       '@offensor/data':
         specifier: workspace:*
         version: link:../../packages/data
