@@ -38,6 +38,7 @@
     "@offensor/sovereign": "workspace:*",
     "@offensor/partners": "workspace:*",
     "@offensor/darkwatch": "workspace:*",
+    "@offensor/integrations": "workspace:*",
     "@offensor/command": "workspace:*"
   },
   "devDependencies": {

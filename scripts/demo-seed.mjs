@@ -32,6 +32,7 @@ const { createAdvisory, setAdvisoryStatus } = await import(d("packages/labs/dist
 const { upsertResidencyProfile, addProcessingRecord, addSubprocessor } = await import(d("packages/sovereign/dist/index.js"));
 const { requestPartnerLink, approvePartnerLink, grantDelegation } = await import(d("packages/partners/dist/index.js"));
 const { createMonitor, connectProvider, runCollection, listIntel, openCase, recordResponseAction, setCaseStatus } = await import(d("packages/darkwatch/dist/index.js"));
+const { connectConnector: connectIntegration, provisionCredentials: provisionIntegration, runIngestJob } = await import(d("packages/integrations/dist/index.js"));
 const { syncNotifications, createRemediation, updateRemediationStatus } = await import(d("packages/command/dist/index.js"));
 
 const DEMO = {
@@ -455,6 +456,17 @@ async function main() {
     expiresAt: new Date(now.getTime() + 90 * 86400_000).toISOString(),
   });
   console.log(`[seed]   delegation ${dwDelegation.id} → darkwatch:[${dwDelegation.actions.join(",")}], expires in 90d`);
+
+  // ---- Integrations: connect the demo connector, provision one real one ----
+  console.log("[seed] wiring the integration framework…");
+  await connectIntegration(pctx, "simulated");
+  const intJob = await runIngestJob(pctx, "simulated");
+  console.log(`[seed]   simulated ingest → ${intJob.status} (new ${intJob.stats.new ?? 0})`);
+  // Record a provisioned real connector and a requested one, so the marketplace
+  // shows a true mix of states (operational / awaiting credentials).
+  await provisionIntegration(pctx, "splunk", "secretmanager://offensor/demo/splunk#v1");
+  await connectIntegration(pctx, "jira");
+  console.log("[seed]   splunk provisioned (operational), jira awaiting credentials");
 
   // ---- Command Centre: reconcile alerts + track a remediation --------------
   console.log("[seed] reconciling Command Centre alerts + opening a remediation item…");

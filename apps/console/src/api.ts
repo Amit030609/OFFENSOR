@@ -413,6 +413,47 @@ export interface DwIntelFilter {
   category?: IntelCategory; severity?: Severity; verification?: Verification; monitorId?: string; limit?: number; offset?: number;
 }
 
+// ---- Integrations (M8.3) --------------------------------------------------
+export type ConnectorCategory =
+  | "siem" | "ticketing" | "cloud_security" | "vulnerability_scanner" | "identity" | "messaging" | "demo";
+export type ConnectorDirection = "ingest" | "dispatch";
+export type ConnectionStatus = "not_connected" | "awaiting_credentials" | "connected" | "error" | "disabled";
+export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "skipped";
+export type JobKind = "ingest" | "dispatch";
+export type IntegrationFindingStatus = "open" | "in_progress" | "resolved" | "suppressed";
+export interface ConnectionView {
+  connectorKey: string; name: string; category: ConnectorCategory; categoryLabel: string;
+  summary: string; directions: ConnectorDirection[]; requiresCredentials: boolean; coverageNote: string;
+  status: ConnectionStatus; credentialsProvisioned: boolean; operational: boolean;
+  note?: string; lastJobAt?: string;
+}
+export interface IntegrationJob {
+  id: string; connectorKey: string; kind: JobKind; status: JobStatus; simulated: boolean;
+  stats: Record<string, number>; error?: string; startedAt?: string; finishedAt?: string;
+  createdBy?: string; createdAt: string;
+}
+export interface IntegrationJobEvent {
+  id: string; jobId: string; level: "debug" | "info" | "warn" | "error";
+  message: string; data: Record<string, unknown>; at: string;
+}
+export interface IntegrationFinding {
+  id: string; connectorKey: string; externalId?: string; fingerprint: string;
+  title: string; severity: Severity; category: string; status: IntegrationFindingStatus;
+  assetRef?: string; sourceJobId?: string; simulated: boolean; raw: Record<string, unknown>;
+  firstSeenAt: string; lastSeenAt: string; seenCount: number;
+}
+export interface IntegrationFindingsPage {
+  items: IntegrationFinding[]; total: number; bySeverity: Record<string, number>; simulatedOnly: boolean;
+}
+export interface MarketplaceGroup { category: ConnectorCategory; label: string; connectors: ConnectionView[] }
+export interface IntegrationsOverview {
+  groups: MarketplaceGroup[];
+  totals: { connectors: number; connected: number; awaitingCredentials: number; operational: number };
+  findings: { total: number; bySeverity: Record<string, number>; simulatedOnly: boolean };
+  recentJobs: IntegrationJob[];
+  generatedAt: string;
+}
+
 // ---- Command Centre (M9) --------------------------------------------------
 export type CommandProductKey =
   | "proof" | "engine" | "arena" | "forecast" | "compliance"
@@ -646,6 +687,29 @@ export const api = {
   setCaseStatus: (id: string, status: DwCaseStatus) => request<{ case: DwCase }>("POST", `/darkwatch/cases/${id}/status`, { body: { status } }),
   recordResponse: (id: string, body: { action: string; note?: string; detail?: Record<string, unknown> }) =>
     request<{ event: DwCaseEvent }>("POST", `/darkwatch/cases/${id}/response`, { body }),
+
+  // integrations (M8.3)
+  integrationsOverview: () => request<{ overview: IntegrationsOverview }>("GET", "/integrations/overview"),
+  integrationConnectors: () => request<{ connectors: ConnectionView[] }>("GET", "/integrations/connectors"),
+  connectConnector: (key: string) => request<{ connector: ConnectionView }>("POST", `/integrations/connectors/${encodeURIComponent(key)}/connect`),
+  disconnectConnector: (key: string) => request<{ disconnected: boolean }>("POST", `/integrations/connectors/${encodeURIComponent(key)}/disconnect`),
+  provisionConnector: (key: string, credentialRef: string) =>
+    request<{ connector: ConnectionView }>("POST", `/integrations/connectors/${encodeURIComponent(key)}/provision`, { body: { credentialRef } }),
+  connectorHealth: (key: string) => request<{ health: { status: string; note: string } }>("GET", `/integrations/connectors/${encodeURIComponent(key)}/health`),
+  runIngest: (key: string) => request<{ job: IntegrationJob }>("POST", `/integrations/connectors/${encodeURIComponent(key)}/ingest`, { body: {} }),
+  runDispatch: (key: string, items: { ref: string; title: string; severity: Severity; link?: string }[]) =>
+    request<{ job: IntegrationJob }>("POST", `/integrations/connectors/${encodeURIComponent(key)}/dispatch`, { body: { items } }),
+  integrationJobs: (connectorKey?: string) =>
+    request<{ jobs: IntegrationJob[] }>("GET", `/integrations/jobs${connectorKey ? `?connectorKey=${encodeURIComponent(connectorKey)}` : ""}`),
+  integrationJobDetail: (id: string) => request<{ job: IntegrationJob; events: IntegrationJobEvent[] }>("GET", `/integrations/jobs/${id}`),
+  integrationFindings: (filter: { connectorKey?: string; severity?: Severity; status?: IntegrationFindingStatus } = {}) => {
+    const q = new URLSearchParams();
+    if (filter.connectorKey) q.set("connectorKey", filter.connectorKey);
+    if (filter.severity) q.set("severity", filter.severity);
+    if (filter.status) q.set("status", filter.status);
+    const qs = q.toString();
+    return request<{ findings: IntegrationFindingsPage }>("GET", `/integrations/findings${qs ? `?${qs}` : ""}`);
+  },
 
   // command centre (M9)
   commandOverview: (view?: "executive" | "technical") =>

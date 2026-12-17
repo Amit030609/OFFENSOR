@@ -22,6 +22,9 @@ import { AdvisoryDetail } from "./screens/labs/AdvisoryDetail.js";
 import { Sovereign } from "./screens/sovereign/Sovereign.js";
 import { PartnerPortfolio } from "./screens/partners/PartnerPortfolio.js";
 import { PartnerAccess } from "./screens/partners/PartnerAccess.js";
+import { Marketplace as IntegrationsMarketplace } from "./screens/integrations/Marketplace.js";
+import { Findings as IntegrationsFindings } from "./screens/integrations/Findings.js";
+import { Jobs as IntegrationsJobs } from "./screens/integrations/Jobs.js";
 import { Dashboard as DarkwatchDashboard } from "./screens/darkwatch/Dashboard.js";
 import { Monitoring as DarkwatchMonitoring } from "./screens/darkwatch/Monitoring.js";
 import { Intelligence as DarkwatchIntelligence } from "./screens/darkwatch/Intelligence.js";
@@ -58,6 +61,9 @@ const ROUTES: Route[] = [
   { path: "/sovereign", render: () => <Sovereign /> },
   { path: "/partners", render: () => <PartnerPortfolio /> },
   { path: "/partners/access", render: () => <PartnerAccess /> },
+  { path: "/integrations", render: () => <IntegrationsMarketplace /> },
+  { path: "/integrations/findings", render: () => <IntegrationsFindings /> },
+  { path: "/integrations/jobs", render: () => <IntegrationsJobs /> },
   { path: "/darkwatch", render: () => <DarkwatchDashboard /> },
   { path: "/darkwatch/monitoring", render: () => <DarkwatchMonitoring /> },
   { path: "/darkwatch/intel", render: () => <DarkwatchIntelligence /> },

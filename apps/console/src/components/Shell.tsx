@@ -79,6 +79,14 @@ export const PRODUCTS: ProductDef[] = [
     ],
   },
   {
+    key: "integrations", label: "Integrations", to: "#/integrations", available: true,
+    nav: [
+      { to: "#/integrations", label: "Marketplace", icon: "⧉" },
+      { to: "#/integrations/findings", label: "Ingested findings", icon: "▤" },
+      { to: "#/integrations/jobs", label: "Activity", icon: "▸" },
+    ],
+  },
+  {
     key: "darkwatch", label: "DarkWatch", to: "#/darkwatch", available: true,
     nav: [
       { to: "#/darkwatch", label: "Exposure dashboard", icon: "◴" },
