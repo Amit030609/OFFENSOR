@@ -1,0 +1,77 @@
+/**
+ * Site-wide facts and navigation. Kept deliberately free of invented facts:
+ * no fabricated addresses, phone numbers, headcounts, funding, customers or
+ * certifications. The real contact channel is the demo/contact form, which
+ * persists to the platform with an audit trail (see the contact page + API).
+ */
+import { PRODUCT_GROUPS, productsInGroup } from "./products.js";
+
+export const SITE = {
+  name: "Offensor",
+  domain: "offensor.com",
+  baseUrl: "https://offensor.com",
+  tagline: "The unified platform for provable cybersecurity.",
+  description:
+    "Offensor is one integrated platform for cybersecurity and digital resilience — authorised assessment, continuous validation, cryptographically signed evidence, governance, exposure monitoring and a unified command centre.",
+} as const;
+
+/** Primary header navigation (only destinations that exist are linked). */
+export interface NavItem {
+  label: string;
+  to: string;
+}
+
+export const PRIMARY_NAV: NavItem[] = [
+  { label: "Platform", to: "/platform" },
+  { label: "Products", to: "/platform#products" },
+];
+
+/** The products mega-menu, grouped exactly as the ecosystem is organised. */
+export function productMega() {
+  return PRODUCT_GROUPS.map((g) => ({
+    group: g,
+    products: productsInGroup(g.key),
+  }));
+}
+
+export interface FooterColumn {
+  heading: string;
+  links: { label: string; to: string }[];
+}
+
+export function footerColumns(): FooterColumn[] {
+  return [
+    {
+      heading: "Platform",
+      links: [
+        { label: "Platform overview", to: "/platform" },
+        { label: "Command Centre", to: "/products/command" },
+        { label: "Proof — evidence", to: "/products/proof" },
+        { label: "Engine — assessment", to: "/products/engine" },
+      ],
+    },
+    {
+      heading: "Products",
+      links: [
+        { label: "Arena", to: "/products/arena" },
+        { label: "Forecast", to: "/products/forecast" },
+        { label: "Compliance Hub", to: "/products/compliance" },
+        { label: "Trust Centre", to: "/products/trust" },
+        { label: "DarkWatch", to: "/products/darkwatch" },
+      ],
+    },
+    {
+      heading: "Delivery",
+      links: [
+        { label: "Elite engagements", to: "/products/elite" },
+        { label: "Partners & MSSP", to: "/products/partners" },
+        { label: "Sovereign deployment", to: "/products/sovereign" },
+        { label: "Labs research", to: "/products/labs" },
+      ],
+    },
+    {
+      heading: "Company",
+      links: [{ label: "Request a demo", to: "/contact" }],
+    },
+  ];
+}

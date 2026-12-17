@@ -233,6 +233,17 @@ import {
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
+import { createHash } from "node:crypto";
+import { parseLead, recordLead, allowLead } from "./leads/leads.js";
+
+/** First hop from x-forwarded-for, or null. One-way hashed before storage. */
+function remoteHashFrom(headers: RequestContext["headers"]): string | null {
+  const xff = headers["x-forwarded-for"];
+  const raw = Array.isArray(xff) ? xff[0] : xff;
+  const ip = raw ? raw.split(",")[0]!.trim() : "";
+  if (!ip) return null;
+  return createHash("sha256").update(ip).digest("hex").slice(0, 32);
+}
 
 /** Default clearance ladder by role until per-user clearance is modelled. */
 function clearanceForRole(role: Role): AssetClassification {
@@ -437,6 +448,34 @@ export function buildRouter(services: AppServices): Router {
     method: "GET",
     pattern: "/health",
     handler: () => json(200, { status: "ok", time: new Date().toISOString() }),
+  });
+
+  // Public website lead intake (demo/contact). Unauthenticated by design: the
+  // visitor has no account yet. Strict validation + honeypot + rate limit, then
+  // a single owner-scoped insert (website_leads is not tenant data).
+  router.add({
+    method: "POST",
+    pattern: "/leads",
+    handler: async (ctx) => {
+      const b = (typeof ctx.body === "object" && ctx.body !== null ? ctx.body : {}) as Record<string, unknown>;
+      // Honeypot: bots fill hidden fields. Accept silently without storing so
+      // we neither help them nor surface a validation signal.
+      const honey = typeof b["company_url"] === "string" ? b["company_url"].trim() : "";
+      if (honey.length > 0) return json(202, { ok: true });
+
+      const hash = remoteHashFrom(ctx.headers);
+      if (!allowLead(hash ?? "")) {
+        return json(429, { error: { code: "rate_limited", message: "too many submissions; please try again later" } });
+      }
+
+      const input = parseLead(ctx.body);
+      const ua = ctx.headers["user-agent"];
+      const lead = await recordLead(input, {
+        remoteHash: hash,
+        userAgent: Array.isArray(ua) ? ua[0] ?? null : ua ?? null,
+      });
+      return json(202, { ok: true, id: lead.id });
+    },
   });
 
   router.add({
