@@ -134,9 +134,20 @@ _Last updated: 2026-12-17 · whole monorepo gate: typecheck + build + **359 test
 | DarkWatch in demo seed + Partners delegation | ✅ | M8.2; Meridian monitors + simulated collection + contained case; `darkwatch` delegatable product |
 | Licensed intelligence provider integrations (live) | 🚧 | Needs provider credentials + commercial agreements; boundary + fixtures in place |
 | AI threat-intelligence layer (cited, no fabrication) | ⬜ | M8.4 / M11 |
-| Unified Command Centre (cross-product correlation) | ⬜ | M9 |
 | CTEM + External Attack Surface continuous monitoring | ⬜ | M10 (commercial wedge with DarkWatch) |
-| Notifications / alert delivery (email/webhook/SIEM) | ⬜ | M8.5+ |
+
+## M9 — Unified Command Centre
+
+Spec, acceptance criteria & dependency map: [`COMMAND_CENTRE.md`](COMMAND_CENTRE.md).
+
+| Deliverable | State | Notes |
+| --- | --- | --- |
+| Aggregation backend (`@offensor/command`) | ✅ | M9.1; read-only composition — orgPosture, consolidatedFindings, riskPrioritisation, crossProductSearch; reuses each product's read model, no duplication, honest `no_data`; RLS tenant isolation (5 tests) |
+| M9.1 merged to `main` + post-merge verified | ✅ | PR #15 → merge `225174e`; **364 tests, 0 failures**; typecheck + build clean pre- and post-merge on `main` |
+| Notifications + remediation tracking (persisted) | ⬜ | M9.2; migration 0015; real-event-only notifications; append-only remediation history; RLS |
+| Command Centre API (`/command/*`) + RBAC | ⬜ | M9.3; role-aware exec/technical; findings/risk/search/notifications/remediation |
+| Command Centre console + demo seed + review | ⬜ | M9.4; unified overview (exec⇄technical), findings, risk, search, remediation board, alerts; desktop+mobile |
+| Notifications / alert delivery (email/webhook/SIEM) | ⬜ | M9.2 persists; external delivery channels later |
 
 ## Blocked (needs infrastructure / credentials / authorisation)
 | Item | Needs |
