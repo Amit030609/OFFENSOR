@@ -136,6 +136,9 @@ importers:
       '@offensor/arena':
         specifier: workspace:*
         version: link:../arena
+      '@offensor/audit':
+        specifier: workspace:*
+        version: link:../audit
       '@offensor/compliance':
         specifier: workspace:*
         version: link:../compliance

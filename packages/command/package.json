@@ -17,6 +17,7 @@
   "dependencies": {
     "@offensor/platform-core": "workspace:*",
     "@offensor/data": "workspace:*",
+    "@offensor/audit": "workspace:*",
     "@offensor/proof": "workspace:*",
     "@offensor/arena": "workspace:*",
     "@offensor/compliance": "workspace:*",

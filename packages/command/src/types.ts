@@ -120,3 +120,73 @@ export interface SearchResult {
   total: number;
   byProduct: Record<string, number>;
 }
+
+// ---- M9.2: notifications & remediation (persisted) ------------------------
+
+export type NotificationKind =
+  | "new_finding" | "new_case" | "posture_decline"
+  | "authorization_expiring" | "remediation_overdue";
+
+/**
+ * A notification raised from a REAL cross-product event. `sourceProduct` +
+ * `sourceRef` always point at the underlying record; nothing is fabricated.
+ */
+export interface CommandNotification {
+  id: string;
+  kind: NotificationKind;
+  severity: Severity;
+  sourceProduct: ProductKey;
+  sourceRef: string;
+  title: string;
+  body?: string;
+  link?: string;
+  readAt?: string;
+  createdAt: string;
+}
+
+export interface NotificationsResult {
+  items: CommandNotification[];
+  total: number;
+  unread: number;
+}
+
+export type RemediationStatus = "open" | "in_progress" | "blocked" | "resolved" | "accepted";
+export const REMEDIATION_STATUSES: RemediationStatus[] =
+  ["open", "in_progress", "blocked", "resolved", "accepted"];
+
+/** A remediation item tracked to closure against a consolidated finding. */
+export interface RemediationItem {
+  id: string;
+  /** The consolidated finding this remediates (only products with record-level severity). */
+  sourceProduct: "proof" | "darkwatch";
+  sourceRef: string;
+  title: string;
+  severity: Severity;
+  status: RemediationStatus;
+  ownerUserId?: string;
+  dueAt?: string;
+  createdBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One entry in a remediation item's append-only history. */
+export interface RemediationEvent {
+  id: string;
+  itemId: string;
+  kind: string;
+  fromStatus?: string;
+  toStatus?: string;
+  note?: string;
+  actorId?: string;
+  actorLabel?: string;
+  at: string;
+}
+
+export interface RemediationBoard {
+  items: RemediationItem[];
+  total: number;
+  byStatus: Record<string, number>;
+  overdue: number;
+  generatedAt: string;
+}
