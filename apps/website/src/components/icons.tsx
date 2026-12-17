@@ -93,6 +93,55 @@ export const Layers = ({ size = 18, className }: IconProps) =>
     className,
   );
 
+export const Fingerprint = ({ size = 18, className }: IconProps) =>
+  svg(
+    <>
+      <path d="M6 11a6 6 0 0112 0v1" />
+      <path d="M9 11a3 3 0 016 0v2a7 7 0 01-1.2 4" />
+      <path d="M12 11v3a9 9 0 01-1.5 5" />
+      <path d="M7.5 15.5A8 8 0 007 13v-2" />
+    </>,
+    size,
+    className,
+  );
+
+export const Grid = ({ size = 18, className }: IconProps) =>
+  svg(
+    <>
+      <rect x="4" y="4" width="7" height="7" rx="1.2" />
+      <rect x="13" y="4" width="7" height="7" rx="1.2" />
+      <rect x="4" y="13" width="7" height="7" rx="1.2" />
+      <rect x="13" y="13" width="7" height="7" rx="1.2" />
+    </>,
+    size,
+    className,
+  );
+
+export const Flow = ({ size = 18, className }: IconProps) =>
+  svg(
+    <>
+      <circle cx="6" cy="6" r="2.2" />
+      <circle cx="18" cy="18" r="2.2" />
+      <path d="M8.2 6H15a3 3 0 013 3v6.8" />
+      <path d="M12 12h3.8" />
+    </>,
+    size,
+    className,
+  );
+
+export const Broadcast = ({ size = 18, className }: IconProps) =>
+  svg(
+    <>
+      <circle cx="12" cy="12" r="2" />
+      <path d="M7.8 7.8a6 6 0 000 8.4" />
+      <path d="M16.2 16.2a6 6 0 000-8.4" />
+      <path d="M5 5a9.5 9.5 0 000 14" />
+      <path d="M19 19a9.5 9.5 0 000-14" />
+    </>,
+    size,
+    className,
+  );
+
 /** One distinct glyph per product, drawn from its core idea. */
 export function ProductGlyph({ product, size = 22, className }: { product: ProductKey } & IconProps) {
   const map: Record<ProductKey, ReactChildren> = {
