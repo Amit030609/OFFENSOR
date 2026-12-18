@@ -158,7 +158,7 @@ export const REMEDIATION_STATUSES: RemediationStatus[] =
 export interface RemediationItem {
   id: string;
   /** The consolidated finding this remediates (only products with record-level severity). */
-  sourceProduct: "proof" | "darkwatch";
+  sourceProduct: "proof" | "darkwatch" | "exposure";
   sourceRef: string;
   title: string;
   severity: Severity;

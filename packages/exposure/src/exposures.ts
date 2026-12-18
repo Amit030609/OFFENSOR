@@ -150,11 +150,14 @@ export async function listExposures(ctx: Ctx, filter: ExposureFilter = {}): Prom
 }
 
 export async function getExposure(ctx: Ctx, id: string): Promise<Exposure> {
-  return withTenant(ctx, async (db) => {
-    const row = await db.maybeOne<Row>(`SELECT ${COLS} FROM exposures WHERE id = $1`, [id]);
-    if (!row) throw new NotFoundError("exposure not found");
-    return toExposure(row);
-  });
+  return withTenant(ctx, async (db) => getExposureIn(db, id));
+}
+
+/** Load an exposure within an existing tenant session (so it sees uncommitted writes in the same transaction). */
+export async function getExposureIn(db: Parameters<Parameters<typeof withTenant>[1]>[0], id: string): Promise<Exposure> {
+  const row = await db.maybeOne<Row>(`SELECT ${COLS} FROM exposures WHERE id = $1`, [id]);
+  if (!row) throw new NotFoundError("exposure not found");
+  return toExposure(row);
 }
 
 export async function listExposureEvents(ctx: Ctx, exposureId: string): Promise<ExposureEvent[]> {

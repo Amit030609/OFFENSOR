@@ -17,7 +17,8 @@
   "dependencies": {
     "@offensor/platform-core": "workspace:*",
     "@offensor/data": "workspace:*",
-    "@offensor/audit": "workspace:*"
+    "@offensor/audit": "workspace:*",
+    "@offensor/command": "workspace:*"
   },
   "devDependencies": { "@types/node": "^22.10.7", "vitest": "^3.0.5" }
 }
