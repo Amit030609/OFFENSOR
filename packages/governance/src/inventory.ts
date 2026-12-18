@@ -50,6 +50,7 @@ export const DATA_CATEGORIES: DataCategory[] = [
   // --- identity & core ---
   { table: "workspaces", orgColumn: "org_id", label: "Workspaces", product: "core", classification: "internal", pii: false, appendOnly: false, description: "Workspaces within the tenant." },
   { table: "org_memberships", orgColumn: "org_id", label: "Memberships", product: "core", classification: "confidential", pii: true, appendOnly: false, description: "User↔org role assignments." },
+  { table: "user_invitations", orgColumn: "org_id", label: "Invitations", product: "core", classification: "confidential", pii: true, appendOnly: false, description: "Pending/spent organisation invitations (invitee email + role); cascades on tenant erasure." },
   { table: "sessions", orgColumn: "org_id", label: "Sessions", product: "core", classification: "restricted", pii: true, appendOnly: false, retention: { ageColumn: "expires_at" }, description: "Authenticated sessions; expired rows are retention-eligible." },
   { table: "signing_keys", orgColumn: "org_id", label: "Signing keys", product: "proof", classification: "restricted", pii: false, appendOnly: false, description: "Per-tenant evidence signing keys (public material; secrets in signing_key_secrets)." },
   { table: "domain_events", orgColumn: "org_id", label: "Domain events", product: "core", classification: "internal", pii: false, appendOnly: false, retention: { ageColumn: "occurred_at" }, description: "Transactional event outbox / operational event stream." },
