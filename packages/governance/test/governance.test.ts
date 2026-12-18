@@ -78,6 +78,11 @@ describe("data inventory — completeness against the live schema", () => {
       ),
     );
     const dbAppendOnly = new Set(trig.map((r) => r.event_object_table));
+    // Control-plane tables are append-only too but live OUTSIDE the tenant data
+    // inventory by design (no org_id; not customer data), so they are not
+    // DATA_CATEGORIES. Exclude them here, as the org-table check excludes the
+    // erasure ledger above.
+    dbAppendOnly.delete("platform_admin_events");
     const registryAppendOnly = new Set(
       DATA_CATEGORIES.filter((c) => c.appendOnly).map((c) => c.table),
     );
