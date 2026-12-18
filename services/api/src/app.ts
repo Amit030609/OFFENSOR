@@ -269,11 +269,19 @@ import {
   eraseTenant,
   listErasures,
 } from "@offensor/governance";
+import {
+  REPORTS,
+  reportDef,
+  generateReport,
+  listReportRuns,
+  getReportRun,
+  type ReportFormat,
+} from "@offensor/reporting";
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
 import { createLogger, MetricsRegistry, runHealthChecks, type Logger } from "@offensor/observability";
-import { checkDbHealth } from "@offensor/data";
+import { checkDbHealth, getOwnOrganization } from "@offensor/data";
 import { createHash } from "node:crypto";
 import { parseLead, recordLead, allowLead } from "./leads/leads.js";
 
@@ -452,6 +460,89 @@ function intelResource(orgId: OrgId) {
 
 function governanceResource(orgId: OrgId) {
   return { type: "governance" as const, attributes: { orgId } };
+}
+
+function reportingResource(orgId: OrgId) {
+  return { type: "reporting" as const, attributes: { orgId } };
+}
+
+/**
+ * Gather the real rows for a report from the owning product's read model, and
+ * map them to the report's declared column keys. Data is always read under the
+ * caller's tenant (RLS), so a report can only ever contain that tenant's data.
+ * Returns the rows plus whether every row is simulated/demo data.
+ */
+async function gatherReportRows(
+  ctx: AuthContext,
+  reportKey: string,
+): Promise<{ rows: Record<string, unknown>[]; simulatedOnly: boolean }> {
+  const t = ctx.tenant;
+  switch (reportKey) {
+    case "evidence_register": {
+      const page = await listEvidence(t, { limit: 1000 });
+      return {
+        rows: page.items.map((e) => ({
+          findingId: e.findingId, source: e.source, severity: e.severity, status: e.status,
+          proven: e.proven, classification: e.classification, assetId: e.assetId ?? "",
+          keyId: e.keyId, issued: e.issued ?? "", createdAt: e.createdAt, finding: e.findingText,
+        })),
+        simulatedOnly: false,
+      };
+    }
+    case "consolidated_findings": {
+      const res = await consolidatedFindings(t, { limit: 1000 });
+      return {
+        rows: res.items.map((f) => ({
+          product: f.product, title: f.title, severity: f.severity, status: f.status,
+          proven: f.proven, kind: f.kind, assetRef: f.assetRef ?? "", simulated: f.simulated,
+          detectedAt: f.detectedAt,
+        })),
+        simulatedOnly: res.simulatedOnly,
+      };
+    }
+    case "remediation_status": {
+      const board = await listRemediation(t, {});
+      return {
+        rows: board.items.map((r) => ({
+          title: r.title, sourceProduct: r.sourceProduct, severity: r.severity, status: r.status,
+          ownerUserId: r.ownerUserId ?? "", dueAt: r.dueAt ?? "", createdAt: r.createdAt, updatedAt: r.updatedAt,
+        })),
+        simulatedOnly: false,
+      };
+    }
+    case "asset_inventory": {
+      const assets = await listAssets(t, {});
+      return {
+        rows: assets.map((a) => ({
+          name: a.name, kind: a.kind, identifier: a.identifier,
+          classification: a.classification, status: a.status, createdAt: a.createdAt,
+        })),
+        simulatedOnly: false,
+      };
+    }
+    case "compliance_posture": {
+      const assessments = await listAssessments(t);
+      return {
+        rows: assessments.map((a) => ({
+          frameworkId: a.frameworkId, coverageRatio: a.coverageRatio,
+          gapControls: a.gapControls, attentionControls: a.attentionControls, createdAt: a.createdAt,
+        })),
+        simulatedOnly: false,
+      };
+    }
+    case "audit_trail": {
+      const entries = await queryAudit(t, { limit: 1000 });
+      return {
+        rows: entries.map((e) => ({
+          at: e.at, actorLabel: e.actorLabel, action: e.action,
+          resourceType: e.resourceType ?? "", resourceId: e.resourceId ?? "", outcome: e.outcome,
+        })),
+        simulatedOnly: false,
+      };
+    }
+    default:
+      throw new NotFoundError(`unknown report '${reportKey}'`);
+  }
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -2873,6 +2964,94 @@ export function buildRouter(services: AppServices): Router {
       });
       services.metrics.inc("governance_erasures_total", { verified: String(result.verified) });
       return json(200, { result });
+    }),
+  });
+
+  // --- Enterprise reporting (M8.6-D) ---------------------------------------
+  // Provenanced, classified, integrity-verifiable exports (CSV + print-ready
+  // HTML) rendered from real read models. Every report is read under the
+  // caller's tenant (RLS) and recorded in an append-only report-run ledger.
+
+  const REPORT_FORMATS: readonly string[] = ["csv", "html"];
+
+  router.add({
+    method: "GET",
+    pattern: "/reporting/catalogue",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", reportingResource(ctx.auth.orgId));
+      return json(200, {
+        reports: REPORTS.map((r) => ({
+          key: r.key, title: r.title, description: r.description,
+          source: r.source, classification: r.classification,
+          columns: r.columns.map((c) => c.label),
+        })),
+      });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/reporting/runs",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", reportingResource(ctx.auth.orgId));
+      const runs = await listReportRuns(ctx.auth.tenant);
+      return json(200, { runs });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/reporting/runs/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", reportingResource(ctx.auth.orgId));
+      const run = await getReportRun(ctx.auth.tenant, ctx.params.id!);
+      if (!run) throw new NotFoundError("report run not found");
+      return json(200, { run });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/reporting/runs",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "generate", reportingResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const reportKey = reqStr(b, "reportKey");
+      const format = (typeof b.format === "string" && REPORT_FORMATS.includes(b.format) ? b.format : "csv") as ReportFormat;
+      const def = reportDef(reportKey);
+      if (!def) throw new NotFoundError(`unknown report '${reportKey}'`);
+      // The audit-trail export is restricted: additionally require audit:read
+      // (owner/admin only), a per-report sensitivity gate on top of reporting.
+      if (reportKey === "audit_trail") {
+        authorize(ctx.auth.subject, "read", { type: "audit", attributes: { orgId: ctx.auth.orgId } });
+      }
+
+      const org = await getOwnOrganization(ctx.auth.tenant);
+      const { rows, simulatedOnly } = await gatherReportRows(ctx.auth, reportKey);
+      const t0 = performance.now();
+      const out = await generateReport(ctx.auth.tenant, {
+        def, rows, format, simulatedOnly,
+        orgLabel: org?.name ?? null,
+        actor: ctx.auth.principal,
+      });
+      ctx.log.info("reporting.report.generated", {
+        reportKey, format, rowCount: rows.length, runId: out.run.id,
+        durationMs: Math.round(performance.now() - t0),
+      });
+      services.metrics.inc("reporting_reports_total", { report: reportKey, format });
+
+      // The response carries the run (provenance) and the rendered content so
+      // the console can offer a download; the content itself is not persisted.
+      return json(200, {
+        run: out.run,
+        filename: out.filename,
+        mediaType: out.mediaType,
+        content: out.content,
+      });
     }),
   });
 

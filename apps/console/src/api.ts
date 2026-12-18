@@ -612,6 +612,21 @@ export interface ErasureLogView {
   reason: string | null; tablesCleared: number; rowsDeleted: number; verified: boolean; createdAt: string;
 }
 
+// ---- Reporting (M8.6-D) ---------------------------------------------------
+export interface ReportCatalogueEntry {
+  key: string; title: string; description: string;
+  source: string; classification: "public" | "internal" | "confidential" | "restricted";
+  columns: string[];
+}
+export interface ReportRunView {
+  id: string; reportKey: string; format: "csv" | "html";
+  classification: string; rowCount: number; contentHash: string;
+  params: Record<string, unknown>; requestedBy: string | null; createdAt: string;
+}
+export interface GeneratedReport {
+  run: ReportRunView; filename: string; mediaType: string; content: string;
+}
+
 export type LoginResult =
   | { kind: "authenticated"; session: Session }
   | { kind: "org_selection_required"; userId: string; options: OrgOption[] };
@@ -845,4 +860,10 @@ export const api = {
   erasureLog: () => request<{ entries: ErasureLogView[] }>("GET", "/governance/erasure/log"),
   eraseTenant: (confirmOrgId: string, reason?: string) =>
     request<{ result: ErasureResultView }>("POST", "/governance/erasure", { body: { confirmOrgId, ...(reason ? { reason } : {}) } }),
+
+  // reporting
+  reportCatalogue: () => request<{ reports: ReportCatalogueEntry[] }>("GET", "/reporting/catalogue"),
+  reportRuns: () => request<{ runs: ReportRunView[] }>("GET", "/reporting/runs"),
+  generateReport: (reportKey: string, format: "csv" | "html") =>
+    request<GeneratedReport>("POST", "/reporting/runs", { body: { reportKey, format } }),
 };

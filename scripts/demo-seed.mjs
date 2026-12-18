@@ -36,6 +36,8 @@ const { connectConnector: connectIntegration, provisionCredentials: provisionInt
 const { generateBrief, configureModelProvider, provisionModelCredentials } = await import(d("packages/intel-ai/dist/index.js"));
 const { syncNotifications, createRemediation, updateRemediationStatus } = await import(d("packages/command/dist/index.js"));
 const { setRetentionPolicy } = await import(d("packages/governance/dist/index.js"));
+const { generateReport, reportDef } = await import(d("packages/reporting/dist/index.js"));
+const { listAssets } = await import(d("packages/assets/dist/index.js"));
 
 const DEMO = {
   orgName: "Meridian Financial (Demo)",
@@ -503,6 +505,18 @@ async function main() {
   await setRetentionPolicy(pctx, { category: "command_notifications", retentionDays: 180, enabled: true });
   await setRetentionPolicy(pctx, { category: "integration_jobs", retentionDays: 90, enabled: true });
   console.log("[seed]   3 retention policies set (events 365d, notifications 180d, jobs 90d)");
+
+  // ---- Reporting: generate a couple of provenanced exports ------------------
+  console.log("[seed] generating enterprise report exports…");
+  const assetRows = (await listAssets(ctx, {})).map((a) => ({
+    name: a.name, kind: a.kind, identifier: a.identifier,
+    classification: a.classification, status: a.status, createdAt: a.createdAt,
+  }));
+  const invReport = await generateReport(ctx, {
+    def: reportDef("asset_inventory"), rows: assetRows, format: "csv",
+    orgLabel: org.name, actor: principal,
+  });
+  console.log(`[seed]   asset_inventory export → ${invReport.run.rowCount} rows, hash ${invReport.run.contentHash.slice(0, 12)}…`);
 
   console.log("\n[seed] done.");
   console.log(`[seed]   org:     ${org.name}  (${org.id})`);

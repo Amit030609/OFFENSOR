@@ -110,6 +110,12 @@ export const PRODUCTS: ProductDef[] = [
       { to: "#/governance/erasure", label: "Tenant erasure", icon: "⊘" },
     ],
   },
+  {
+    key: "reporting", label: "Reports", to: "#/reporting", available: true,
+    nav: [
+      { to: "#/reporting", label: "Reports & exports", icon: "▤" },
+    ],
+  },
 ];
 
 function pathOf(hash: string): string {
