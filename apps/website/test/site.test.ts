@@ -135,3 +135,24 @@ describe("structured data (JSON-LD)", () => {
     expect(inner).not.toMatch(/[<>&]/);
   });
 });
+
+describe("customer login entry point", () => {
+  it("exposes a console login URL that targets a sign-in route", async () => {
+    const { CONSOLE_LOGIN_URL } = await import("../src/content/site.js");
+    // Must be an absolute URL to the console's sign-in (hash-routed) screen, so
+    // the marketing site hands existing customers to the real console.
+    expect(/^https?:\/\//.test(CONSOLE_LOGIN_URL)).toBe(true);
+    expect(CONSOLE_LOGIN_URL).toContain("/#/login");
+  });
+
+  it("the shell renders a Customer login link pointing at the console", async () => {
+    // Guard the wiring without a DOM: the Shell module must reference the
+    // console login URL and label it "Customer login".
+    const src = (await import("node:fs")).readFileSync(
+      new URL("../src/components/Shell.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(src).toContain("CONSOLE_LOGIN_URL");
+    expect(src).toContain("Customer login");
+  });
+});

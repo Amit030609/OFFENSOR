@@ -1,0 +1,87 @@
+[
+  {
+    "name": "desktop: Customer login visible in header",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "desktop: link points to console sign-in",
+    "pass": true,
+    "detail": "http://127.0.0.1:4174/#/login"
+  },
+  {
+    "name": "desktop: positioned before Request a demo",
+    "pass": true,
+    "detail": "login.x=967 demo.x=1091"
+  },
+  {
+    "name": "desktop: navigation opens the console origin",
+    "pass": true,
+    "detail": "http://127.0.0.1:4174/#/login"
+  },
+  {
+    "name": "desktop: console sign-in experience renders",
+    "pass": true,
+    "detail": "h1=\"Sign in\""
+  },
+  {
+    "name": "desktop: wrong credentials show an inline error state",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "desktop: error state did not leak to an unexpected route",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "desktop: full authentication journey reaches the console",
+    "pass": true,
+    "detail": "http://127.0.0.1:4174/#/"
+  },
+  {
+    "name": "desktop: no secret/env exposure in console document",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "desktop: no console/page errors during the journey",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "tablet: Customer login reachable",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "tablet: no console errors",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "mobile: Customer login present in the mobile menu",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "mobile: header CTA collapses into the burger menu",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "mobile: mobile link points to console sign-in",
+    "pass": true,
+    "detail": "http://127.0.0.1:4174/#/login"
+  },
+  {
+    "name": "mobile: navigates to a responsive console sign-in",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "mobile: no console errors",
+    "pass": true,
+    "detail": ""
+  }
+]
