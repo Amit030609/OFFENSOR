@@ -1,0 +1,59 @@
+# OFFENSOR — self-contained production-shaped stack: Postgres + the app image
+# (Caddy serving the console + reverse-proxying /api to the Node API).
+#
+# Used for (a) local verification of the exact production topology and (b) a
+# single-VM deployment option. Secrets come from deploy/.env (gitignored); see
+# deploy/.env.example. Never commit real secrets.
+#
+#   cd deploy && docker compose up --build        # http://localhost:8088
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
+      POSTGRES_DB: ${OFFENSOR_DB_NAME:-offensor}
+      OFFENSOR_DB_NAME: ${OFFENSOR_DB_NAME:-offensor}
+      OFFENSOR_DB_OWNER_PASSWORD: ${OFFENSOR_DB_OWNER_PASSWORD}
+      OFFENSOR_DB_APP_PASSWORD: ${OFFENSOR_DB_APP_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init-prod.sh:/docker-entrypoint-initdb.d/10-init-prod.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${OFFENSOR_DB_NAME:-offensor}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    image: offensor:local
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: "8081"
+      OFFENSOR_DB_HOST: db
+      OFFENSOR_DB_PORT: "5432"
+      OFFENSOR_DB_NAME: ${OFFENSOR_DB_NAME:-offensor}
+      OFFENSOR_DB_OWNER_USER: offensor_owner
+      OFFENSOR_DB_OWNER_PASSWORD: ${OFFENSOR_DB_OWNER_PASSWORD}
+      OFFENSOR_DB_APP_USER: offensor_app
+      OFFENSOR_DB_APP_PASSWORD: ${OFFENSOR_DB_APP_PASSWORD}
+      OFFENSOR_SESSION_SIGNING_KEY: ${OFFENSOR_SESSION_SIGNING_KEY}
+      OFFENSOR_KMS_MASTER_KEY: ${OFFENSOR_KMS_MASTER_KEY}
+      OFFENSOR_KMS_MASTER_KEY_ID: ${OFFENSOR_KMS_MASTER_KEY_ID:-mk-prod-1}
+      OFFENSOR_PUBLIC_CONSOLE_URL: ${OFFENSOR_PUBLIC_CONSOLE_URL:-http://localhost:8088}
+      OFFENSOR_EMAIL_PROVIDER: ${OFFENSOR_EMAIL_PROVIDER:-none}
+      OFFENSOR_EMAIL_FROM: ${OFFENSOR_EMAIL_FROM:-}
+      OFFENSOR_RESEND_API_KEY: ${OFFENSOR_RESEND_API_KEY:-}
+    ports:
+      - "8088:8080"
+
+volumes:
+  pgdata:

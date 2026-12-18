@@ -1,0 +1,33 @@
+{
+	admin off
+	# TLS is terminated by the platform (Fly.io) or a front proxy; the container
+	# speaks plain HTTP on :8080. For a standalone VM, replace ":8080" with your
+	# domain (e.g. app.offensor.com) and remove this block to let Caddy obtain
+	# certificates automatically.
+	auto_https off
+}
+
+:8080 {
+	encode zstd gzip
+
+	# API: strip the /api prefix and forward to the Node gateway in this container.
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8081
+	}
+
+	# Everything else: the static console SPA with history-API fallback.
+	handle {
+		root * /app/apps/console/dist
+		try_files {path} /index.html
+		file_server
+	}
+
+	# Baseline security headers for the app origin.
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}
