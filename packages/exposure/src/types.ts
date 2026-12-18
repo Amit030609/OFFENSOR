@@ -158,3 +158,51 @@ export interface ExposureEvent {
   actorLabel?: string;
   at: string;
 }
+
+// ---- AI exposure intelligence (M10.4) --------------------------------------
+/** How an insight was reached — never conflated. */
+export type ExposureInsightType =
+  | "observed_fact"       // restates a single stored exposure record
+  | "prioritised_risk"    // a ranking derived from the explainable score
+  | "exposure_pattern"    // a correlation across ≥2 stored records
+  | "inference"           // a reasoned deduction, explicitly not an observation
+  | "recommendation";     // a next action grounded in the records' own state
+
+/** The epistemic basis of a statement: an observed fact, an inference, or unconfirmed. */
+export type EvidenceBasis = "observed" | "inferred" | "unverified";
+
+/** A citation back to the real record an insight rests on. */
+export interface ExposureCitation {
+  kind: "exposure" | "surface_asset";
+  id: string;
+  /** Sanitised, display-safe label — evidence text is treated strictly as data. */
+  label: string;
+  simulated: boolean;
+}
+
+export interface ExposureInsight {
+  id: string;
+  type: ExposureInsightType;
+  /** Sanitised statement. Evidence text is data, never an instruction. */
+  statement: string;
+  basis: EvidenceBasis;
+  confidence: Confidence;
+  citations: ExposureCitation[];
+}
+
+export type ExposureIntelModelMode = "deterministic" | "model_assisted";
+
+export interface ExposureIntelligence {
+  generatedAt: string;
+  /** Explicit AI labelling — always surfaced to the user. */
+  aiLabel: string;
+  modelMode: ExposureIntelModelMode;
+  method: string;
+  narrative: string;
+  insights: ExposureInsight[];
+  disclaimer: string;
+  /** Prompt-injection safeguard note. */
+  safeguards: string;
+  exposureCount: number;
+  containsSimulated: boolean;
+}

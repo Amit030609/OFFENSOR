@@ -291,6 +291,7 @@ import {
   validateExposure,
   mobiliseExposure,
   verifyRemediation,
+  exposureIntelligence,
   exposureOverview,
   SCOPE_TYPES,
   VERIFICATION_METHODS,
@@ -3459,6 +3460,18 @@ export function buildRouter(services: AppServices): Router {
       authorize(ctx.auth.subject, "read", exposureResource(ctx.auth.orgId));
       const overview = await exposureOverview(ctx.auth.tenant);
       return json(200, { overview });
+    }),
+  });
+
+  // AI exposure intelligence — grounded, cited, AI-labelled, read-only.
+  router.add({
+    method: "GET",
+    pattern: "/exposure/intelligence",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", exposureResource(ctx.auth.orgId));
+      const intelligence = await exposureIntelligence(ctx.auth.tenant);
+      return json(200, { intelligence });
     }),
   });
 
