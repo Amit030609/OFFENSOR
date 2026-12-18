@@ -342,6 +342,9 @@ importers:
       '@offensor/audit':
         specifier: workspace:*
         version: link:../audit
+      '@offensor/command':
+        specifier: workspace:*
+        version: link:../command
       '@offensor/data':
         specifier: workspace:*
         version: link:../data

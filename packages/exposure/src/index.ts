@@ -25,3 +25,8 @@ export {
 export * from "./discover.js";
 export { simulateDomainSurface } from "./providers/simulated.js";
 export * from "./overview.js";
+export {
+  computeScore, prioritiseExposures, explainExposure, PRIORITISATION_METHOD,
+  type ScoreInput, type ScoreResult, type FactorExplanation,
+} from "./prioritise.js";
+export { validateExposure, mobiliseExposure, verifyRemediation } from "./lifecycle.js";

@@ -59,7 +59,7 @@ function toEvent(r: EventRow): RemediationEvent {
 }
 
 export interface CreateRemediationInput {
-  sourceProduct: "proof" | "darkwatch";
+  sourceProduct: "proof" | "darkwatch" | "exposure";
   sourceRef: string;
   title: string;
   severity?: Severity;
@@ -69,8 +69,8 @@ export interface CreateRemediationInput {
 
 /** Open a remediation item against a consolidated finding. Idempotent per source. */
 export async function createRemediation(ctx: Ctx, input: CreateRemediationInput): Promise<RemediationItem> {
-  if (input.sourceProduct !== "proof" && input.sourceProduct !== "darkwatch") {
-    throw new ValidationError("sourceProduct must be proof or darkwatch", { safeMessage: "invalid source product" });
+  if (!["proof", "darkwatch", "exposure"].includes(input.sourceProduct)) {
+    throw new ValidationError("sourceProduct must be proof, darkwatch or exposure", { safeMessage: "invalid source product" });
   }
   if (!input.sourceRef?.trim()) throw new ValidationError("sourceRef is required", { safeMessage: "sourceRef is required" });
   if (!input.title?.trim()) throw new ValidationError("title is required", { safeMessage: "title is required" });
