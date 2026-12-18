@@ -103,6 +103,15 @@ export const PRODUCTS: ProductDef[] = [
     ],
   },
   {
+    key: "exposure", label: "Exposure (CTEM)", to: "#/exposure", available: true,
+    nav: [
+      { to: "#/exposure", label: "Exposure overview", icon: "◎" },
+      { to: "#/exposure/scopes", label: "Scopes & sources", icon: "◆" },
+      { to: "#/exposure/surface", label: "Surface inventory", icon: "▦" },
+      { to: "#/exposure/exposures", label: "Exposures", icon: "⚑" },
+    ],
+  },
+  {
     key: "governance", label: "Governance", to: "#/governance/inventory", available: true,
     nav: [
       { to: "#/governance/inventory", label: "Data inventory", icon: "▦" },

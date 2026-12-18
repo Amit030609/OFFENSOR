@@ -648,6 +648,81 @@ export type LoginResult =
   | { kind: "authenticated"; session: Session }
   | { kind: "org_selection_required"; userId: string; options: OrgOption[] };
 
+// ---- Exposure / CTEM + EASM (M10) -----------------------------------------
+export type ExposureScopeType = "domain" | "ip_range" | "asn" | "cloud_account";
+export type ExposureVerificationMethod = "dns_txt" | "http_file" | "meta_tag" | "manual_attestation" | "integration";
+export type ExposureVerificationStatus = "pending" | "verified" | "failed" | "revoked";
+export interface ExposureScope {
+  id: string; scopeType: ExposureScopeType; value: string; label?: string;
+  verificationMethod: ExposureVerificationMethod; verificationStatus: ExposureVerificationStatus;
+  verificationToken?: string; verifiedAt?: string; authorisedBy?: string; note?: string;
+  simulated: boolean; createdAt: string; updatedAt: string;
+}
+export type ExposureSourceStatus = "not_connected" | "awaiting_credentials" | "connected" | "error" | "disabled";
+export interface ExposureSource {
+  id: string; sourceKey: string; status: ExposureSourceStatus;
+  lastRunAt?: string; lastError?: string; config: Record<string, unknown>;
+  createdAt: string; updatedAt: string;
+}
+export type SurfaceAssetKind = "domain" | "subdomain" | "ip" | "host" | "service" | "certificate" | "web_endpoint" | "cloud_resource";
+export type SurfaceAssetState = "candidate" | "confirmed" | "managed" | "dismissed";
+export interface SurfaceAsset {
+  id: string; scopeId?: string; kind: SurfaceAssetKind; value: string; label?: string;
+  sourceKey: string; state: SurfaceAssetState; managedAssetId?: string; parentId?: string;
+  attributes: Record<string, unknown>; firstSeenAt: string; lastSeenAt: string; simulated: boolean;
+  createdAt: string; updatedAt: string;
+}
+export type ExposureCategory =
+  | "open_port" | "expired_certificate" | "expiring_certificate" | "exposed_admin_interface"
+  | "known_vulnerability" | "misconfiguration" | "weak_tls" | "sensitive_exposure" | "deprecated_service" | "other";
+export type ExposureLifecycleState =
+  | "discovered" | "prioritised" | "validated" | "mobilised" | "verified" | "accepted" | "returned";
+export type ExposureValidationStatus =
+  | "unvalidated" | "validating" | "validated_true" | "validated_false" | "accepted_risk";
+export interface PriorityFactors {
+  severity?: number; internetExposure?: number; exploit?: number; assetCriticality?: number; confidence?: number;
+  [k: string]: number | undefined;
+}
+export interface Exposure {
+  id: string; surfaceAssetId: string; title: string; category: ExposureCategory; severity: Severity;
+  lifecycleState: ExposureLifecycleState; validationStatus: ExposureValidationStatus; priorityScore: number;
+  factors: PriorityFactors; confidence: Confidence; internetExposed: boolean; kev: boolean; cve?: string;
+  evidence: Record<string, unknown>; remediationItemId?: string; firstSeenAt: string; lastSeenAt: string;
+  resolvedAt?: string; returnedCount: number; simulated: boolean; createdAt: string; updatedAt: string;
+}
+export interface ExposureEvent {
+  id: string; exposureId: string; kind: string; fromState?: string; toState?: string;
+  detail: Record<string, unknown>; actorId?: string; actorLabel?: string; at: string;
+}
+export interface ExposureScoreFactor { factor: string; points: number; reason: string }
+export interface ExposureScore { score: number; factors: PriorityFactors; explanation: ExposureScoreFactor[] }
+export interface ExposureOverview {
+  surface: { total: number; byKind: Record<string, number>; simulated: number };
+  exposures: {
+    total: number; open: number; bySeverity: Record<Severity, number>;
+    byLifecycle: Record<ExposureLifecycleState, number>; returned: number; kev: number; simulated: number;
+  };
+  scopes: { total: number; verified: number };
+  sources: { connected: number };
+  hasData: boolean; containsSimulated: boolean;
+}
+export interface DiscoveryRunSummary {
+  scopeId: string; sourceKey: string; assetsDiscovered: number; assetsSeen: number;
+  exposuresFound: number; exposuresReturned: number; simulated: boolean;
+}
+export type ExposureInsightType = "observed_fact" | "prioritised_risk" | "exposure_pattern" | "inference" | "recommendation";
+export type EvidenceBasis = "observed" | "inferred" | "unverified";
+export interface ExposureCitation { kind: "exposure" | "surface_asset"; id: string; label: string; simulated: boolean }
+export interface ExposureInsight {
+  id: string; type: ExposureInsightType; statement: string; basis: EvidenceBasis;
+  confidence: Confidence; citations: ExposureCitation[];
+}
+export interface ExposureIntelligence {
+  generatedAt: string; aiLabel: string; modelMode: "deterministic" | "model_assisted"; method: string;
+  narrative: string; insights: ExposureInsight[]; disclaimer: string; safeguards: string;
+  exposureCount: number; containsSimulated: boolean;
+}
+
 export const api = {
   // auth
   async login(email: string, password: string, orgId?: string): Promise<LoginResult> {
@@ -893,4 +968,55 @@ export const api = {
     request<{ member: AdminMember }>("PATCH", `/admin/members/${encodeURIComponent(userId)}/role`, { body: { role } }),
   removeMember: (userId: string) =>
     request<{ ok: boolean }>("DELETE", `/admin/members/${encodeURIComponent(userId)}`),
+
+  // exposure / CTEM + EASM (M10)
+  exposureOverview: () => request<{ overview: ExposureOverview }>("GET", "/exposure/overview"),
+  exposureIntelligence: () => request<{ intelligence: ExposureIntelligence }>("GET", "/exposure/intelligence"),
+  exposureScopes: () => request<{ scopes: ExposureScope[] }>("GET", "/exposure/scopes"),
+  createExposureScope: (body: { scopeType: ExposureScopeType; value: string; label?: string; verificationMethod?: ExposureVerificationMethod; note?: string }) =>
+    request<{ scope: ExposureScope }>("POST", "/exposure/scopes", { body }),
+  verifyExposureScope: (id: string, attestation?: boolean) =>
+    request<{ scope: ExposureScope }>("POST", `/exposure/scopes/${encodeURIComponent(id)}/verify`, { body: attestation !== undefined ? { attestation } : {} }),
+  revokeExposureScope: (id: string) =>
+    request<{ scope: ExposureScope }>("POST", `/exposure/scopes/${encodeURIComponent(id)}/revoke`),
+  exposureSources: () => request<{ sources: ExposureSource[] }>("GET", "/exposure/sources"),
+  connectExposureSource: (key: string) =>
+    request<{ source: ExposureSource }>("POST", `/exposure/sources/${encodeURIComponent(key)}/connect`),
+  disconnectExposureSource: (key: string) =>
+    request<{ source: ExposureSource }>("POST", `/exposure/sources/${encodeURIComponent(key)}/disconnect`),
+  runExposureDiscovery: (scopeId: string, sourceKey?: string) =>
+    request<{ summary: DiscoveryRunSummary }>("POST", "/exposure/discovery/run", { body: sourceKey ? { scopeId, sourceKey } : { scopeId } }),
+  exposureSurface: (filter: { kind?: SurfaceAssetKind; state?: SurfaceAssetState; scopeId?: string; limit?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (filter.kind) q.set("kind", filter.kind);
+    if (filter.state) q.set("state", filter.state);
+    if (filter.scopeId) q.set("scopeId", filter.scopeId);
+    if (filter.limit !== undefined) q.set("limit", String(filter.limit));
+    const qs = q.toString();
+    return request<{ assets: SurfaceAsset[] }>("GET", `/exposure/surface${qs ? `?${qs}` : ""}`);
+  },
+  exposureSurfaceDetail: (id: string) =>
+    request<{ asset: SurfaceAsset; children: SurfaceAsset[] }>("GET", `/exposure/surface/${encodeURIComponent(id)}`),
+  updateExposureSurface: (id: string, body: { state?: SurfaceAssetState; managedAssetId?: string | null; label?: string }) =>
+    request<{ asset: SurfaceAsset }>("POST", `/exposure/surface/${encodeURIComponent(id)}`, { body }),
+  exposures: (filter: { lifecycleState?: ExposureLifecycleState; severity?: Severity; surfaceAssetId?: string; limit?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (filter.lifecycleState) q.set("lifecycleState", filter.lifecycleState);
+    if (filter.severity) q.set("severity", filter.severity);
+    if (filter.surfaceAssetId) q.set("surfaceAssetId", filter.surfaceAssetId);
+    if (filter.limit !== undefined) q.set("limit", String(filter.limit));
+    const qs = q.toString();
+    return request<{ exposures: Exposure[] }>("GET", `/exposure/exposures${qs ? `?${qs}` : ""}`);
+  },
+  exposureDetail: (id: string) =>
+    request<{ exposure: Exposure; events: ExposureEvent[]; score?: ExposureScore }>("GET", `/exposure/exposures/${encodeURIComponent(id)}`),
+  addExposureNote: (id: string, note: string) =>
+    request<{ ok: boolean }>("POST", `/exposure/exposures/${encodeURIComponent(id)}/note`, { body: { note } }),
+  prioritiseExposures: () => request<{ rescored: number; method: string }>("POST", "/exposure/prioritise", { body: {} }),
+  validateExposure: (id: string, outcome: "validated_true" | "validated_false" | "accepted_risk", note?: string) =>
+    request<{ exposure: Exposure }>("POST", `/exposure/exposures/${encodeURIComponent(id)}/validate`, { body: note ? { outcome, note } : { outcome } }),
+  mobiliseExposure: (id: string, body: { ownerUserId?: string; dueAt?: string } = {}) =>
+    request<{ exposure: Exposure; remediationItemId: string }>("POST", `/exposure/exposures/${encodeURIComponent(id)}/mobilise`, { body }),
+  verifyExposure: (id: string, note?: string) =>
+    request<{ exposure: Exposure }>("POST", `/exposure/exposures/${encodeURIComponent(id)}/verify`, { body: note ? { note } : {} }),
 };
