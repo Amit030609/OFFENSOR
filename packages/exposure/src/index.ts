@@ -30,3 +30,4 @@ export {
   type ScoreInput, type ScoreResult, type FactorExplanation,
 } from "./prioritise.js";
 export { validateExposure, mobiliseExposure, verifyRemediation } from "./lifecycle.js";
+export { exposureIntelligence, sanitiseEvidenceText } from "./intelligence.js";
