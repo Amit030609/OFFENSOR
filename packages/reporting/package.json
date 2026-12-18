@@ -1,0 +1,23 @@
+{
+  "name": "@offensor/reporting",
+  "version": "0.1.0",
+  "description": "Enterprise reporting & exports: provenanced, classified, integrity-verifiable reports (CSV + print/PDF-ready HTML) rendered from real read models, with a durable report-run ledger.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "private": true,
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@offensor/platform-core": "workspace:*",
+    "@offensor/data": "workspace:*",
+    "@offensor/audit": "workspace:*"
+  },
+  "devDependencies": { "@types/node": "^22.10.7", "vitest": "^3.0.5" }
+}

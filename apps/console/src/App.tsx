@@ -40,6 +40,7 @@ import { Notifications as CommandAlerts } from "./screens/command/Notifications.
 import { Inventory as GovernanceInventory } from "./screens/governance/Inventory.js";
 import { Retention as GovernanceRetention } from "./screens/governance/Retention.js";
 import { Erasure as GovernanceErasure } from "./screens/governance/Erasure.js";
+import { Reports as ReportingReports } from "./screens/reporting/Reports.js";
 
 const ROUTES: Route[] = [
   { path: "/", render: () => <CommandOverview /> },
@@ -78,6 +79,7 @@ const ROUTES: Route[] = [
   { path: "/governance/inventory", render: () => <GovernanceInventory /> },
   { path: "/governance/retention", render: () => <GovernanceRetention /> },
   { path: "/governance/erasure", render: () => <GovernanceErasure /> },
+  { path: "/reporting", render: () => <ReportingReports /> },
 ];
 
 function SoonProduct({ which }: { which: string }) {

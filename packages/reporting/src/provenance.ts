@@ -1,0 +1,124 @@
+/**
+ * Provenance + rendering.
+ *
+ * Every report carries a provenance header (who, when, which organisation, data
+ * classification, row count) and a content hash so a saved export can be checked
+ * for tampering later. Two formats:
+ *   - CSV — RFC-4180-style, for spreadsheets and pipelines.
+ *   - HTML — a self-contained, print-ready document (print to PDF in the
+ *     browser) with the provenance header and a classification banner.
+ *
+ * We do not emit a binary PDF: that would need a heavyweight dependency and a
+ * headless renderer we do not control at runtime. Print-ready HTML is honest
+ * about what it is and prints to an identical PDF from any browser.
+ */
+
+import { createHash } from "node:crypto";
+
+export type Classification = "public" | "internal" | "confidential" | "restricted";
+
+export interface Provenance {
+  orgId: string;
+  orgLabel: string | null;
+  reportKey: string;
+  reportTitle: string;
+  source: string;
+  classification: Classification;
+  generatedBy: string;
+  generatedAt: string;
+  rowCount: number;
+  /** True when every row is demonstration/simulated data. */
+  simulatedOnly?: boolean;
+}
+
+export interface Column {
+  key: string;
+  label: string;
+}
+
+/** sha256 hex of a string — the integrity anchor stored in the run ledger. */
+export function contentHash(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+function cell(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "boolean") return value ? "yes" : "no";
+  if (typeof value === "number") return String(value);
+  return String(value);
+}
+
+/** RFC-4180 field quoting: wrap in quotes and double embedded quotes if needed. */
+function csvField(value: string): string {
+  if (/[",\r\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
+  return value;
+}
+
+export function toCsv(columns: Column[], rows: Record<string, unknown>[]): string {
+  const header = columns.map((c) => csvField(c.label)).join(",");
+  const body = rows.map((r) => columns.map((c) => csvField(cell(r[c.key]))).join(",")).join("\r\n");
+  return body ? `${header}\r\n${body}\r\n` : `${header}\r\n`;
+}
+
+function esc(s: string): string {
+  return s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]!));
+}
+
+const CLASS_COLOR: Record<Classification, string> = {
+  public: "#2f855a", internal: "#2b6cb0", confidential: "#b7791f", restricted: "#c0392b",
+};
+
+export function toHtml(p: Provenance, columns: Column[], rows: Record<string, unknown>[]): string {
+  const banner = CLASS_COLOR[p.classification];
+  const head = columns.map((c) => `<th>${esc(c.label)}</th>`).join("");
+  const body = rows
+    .map((r) => `<tr>${columns.map((c) => `<td>${esc(cell(r[c.key]))}</td>`).join("")}</tr>`)
+    .join("\n");
+  const sim = p.simulatedOnly
+    ? `<p class="sim">⚠ This report contains demonstration data only. Every record is simulated.</p>`
+    : "";
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>${esc(p.reportTitle)} — ${esc(p.orgLabel ?? p.orgId)}</title>
+<style>
+  :root { --ink:#0a0b0e; --muted:#5b6473; --line:#e2e5ea; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); margin: 0; padding: 32px; }
+  .banner { background:${banner}; color:#fff; font-weight:600; letter-spacing:.04em; text-transform:uppercase; font-size:12px; padding:6px 10px; border-radius:4px; display:inline-block; }
+  h1 { font-size: 22px; margin: 14px 0 4px; }
+  .source { color: var(--muted); margin: 0 0 18px; }
+  .prov { border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:20px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 24px; font-size:13px; }
+  .prov dt { color: var(--muted); display:inline; }
+  .prov .row { display:flex; gap:8px; }
+  .prov .row span:first-child { color: var(--muted); min-width: 120px; }
+  table { width:100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align: top; }
+  th { background:#f6f7f9; font-weight:600; }
+  tbody tr:nth-child(even) { background:#fafbfc; }
+  .sim { color:#c0392b; font-weight:600; }
+  footer { margin-top: 22px; color: var(--muted); font-size: 11px; border-top:1px solid var(--line); padding-top:10px; }
+  .hash { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+  @media print { body { padding: 0; } .banner { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style></head>
+<body>
+  <span class="banner">${esc(p.classification)}</span>
+  <h1>${esc(p.reportTitle)}</h1>
+  <p class="source">${esc(p.source)} · ${esc(p.orgLabel ?? p.orgId)}</p>
+  ${sim}
+  <div class="prov">
+    <div class="row"><span>Organisation</span><span>${esc(p.orgLabel ?? p.orgId)} (${esc(p.orgId)})</span></div>
+    <div class="row"><span>Generated by</span><span>${esc(p.generatedBy)}</span></div>
+    <div class="row"><span>Generated at</span><span>${esc(p.generatedAt)}</span></div>
+    <div class="row"><span>Records</span><span>${p.rowCount}</span></div>
+    <div class="row"><span>Classification</span><span>${esc(p.classification)}</span></div>
+    <div class="row"><span>Report</span><span>${esc(p.reportKey)}</span></div>
+  </div>
+  <table><thead><tr>${head}</tr></thead><tbody>
+${body || `<tr><td colspan="${columns.length}">No records.</td></tr>`}
+  </tbody></table>
+  <footer>
+    Generated by Offensor. This document reflects tenant-scoped data at the time of generation.
+    Integrity hash (SHA-256 of the data rows) is recorded in the report-run ledger for verification.
+  </footer>
+</body></html>`;
+}
