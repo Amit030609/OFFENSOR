@@ -1,0 +1,43 @@
+# OFFENSOR on Fly.io — app (Caddy + Node API) in one machine; Postgres is a
+# separate managed Fly Postgres cluster attached via secrets.
+#
+# The app name below is a PLACEHOLDER. The founder creates the real app
+# (`fly apps create <name>`), attaches Postgres, sets the secrets listed under
+# [env], then: `fly deploy --config deploy/fly.toml` (run from the repo root).
+
+app = "offensor-app"            # placeholder — replace with your Fly app name
+primary_region = "iad"          # choose a region close to your customers
+
+[build]
+  dockerfile = "deploy/Dockerfile"
+
+# Non-secret configuration. Secrets are set with `fly secrets set KEY=value`:
+#   OFFENSOR_DB_HOST, OFFENSOR_DB_OWNER_PASSWORD, OFFENSOR_DB_APP_PASSWORD,
+#   OFFENSOR_SESSION_SIGNING_KEY, OFFENSOR_KMS_MASTER_KEY,
+#   OFFENSOR_EMAIL_FROM, OFFENSOR_RESEND_API_KEY, OFFENSOR_PUBLIC_CONSOLE_URL
+[env]
+  PORT = "8081"
+  OFFENSOR_DB_PORT = "5432"
+  OFFENSOR_DB_NAME = "offensor"
+  OFFENSOR_DB_OWNER_USER = "offensor_owner"
+  OFFENSOR_DB_APP_USER = "offensor_app"
+  OFFENSOR_KMS_MASTER_KEY_ID = "mk-prod-1"
+  OFFENSOR_EMAIL_PROVIDER = "resend"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/health/ready"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
