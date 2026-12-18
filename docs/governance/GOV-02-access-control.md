@@ -19,7 +19,7 @@ tenant boundaries.
 | Database-level tenant scoping independent of application code | Implemented | RLS `app.current_org` GUC set transaction-locally in `withTenant`; `packages/data` |
 | Authenticated session integrity (signed sessions) | Implemented | Session signing in `services/api` (`keysFromPrivatePem`); key never shipped to browser (GOV-15) |
 | Per-endpoint authorization checks | Implemented | `requireAuth` + `authorize(...)` resource gates throughout `services/api/src/app.ts` |
-| Login brute-force throttling | **Planned** | Only `/leads` is currently throttled (`app.ts` 429 path); login throttling scheduled for the verification hardening pass |
+| Login brute-force throttling (per remote-IP hash + email; resets on success) | Implemented | `services/api/src/http/rate-limit.ts` + `/auth/login` throttle in `app.ts`; `services/api/test/security-hardening.test.ts` |
 | Periodic access review process | Policy commitment | Documented here; tooling to export entitlements exists via audit/reporting |
 
 ## Responsibilities
@@ -29,5 +29,5 @@ users at least privilege.
 
 ## Gaps & not-yet-done
 
-- Login-attempt rate limiting not yet implemented (Planned).
+- The login throttle is in-memory per-process; a multi-instance deployment should back it with a shared store (noted in `http/rate-limit.ts`).
 - Automated periodic access-review reporting is manual today.

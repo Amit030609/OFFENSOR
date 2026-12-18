@@ -14,7 +14,7 @@ authorised to test.
 |---|---|---|
 | Authorised-scope model: testing is bound to approved scopes | Implemented | Engine scope approval workflow (`createScope`/`approveScope`/`createRun`); `docs/ENGINE.md` |
 | All privileged actions are attributable to a principal | Implemented | Append-only audit log records actor on security-relevant actions (GOV-10) |
-| Abuse resistance on public endpoints | Partially implemented | `/leads` submission throttling (`services/api/src/app.ts`); broader login throttling is **Planned** |
+| Abuse resistance on public/auth endpoints | Implemented | `/leads` submission throttling and `/auth/login` brute-force throttling (`services/api/src/http/rate-limit.ts`); `security-hardening.test.ts` |
 | Prohibited-use terms (no unauthorised targeting) | Policy commitment | Stated here and in customer terms |
 
 ## Responsibilities
@@ -24,5 +24,4 @@ scope approval. Engineering provides the technical guardrails.
 
 ## Gaps & not-yet-done
 
-- Login brute-force throttling is Planned (GOV-02).
 - Acceptable-use terms acceptance is a contractual/business control.

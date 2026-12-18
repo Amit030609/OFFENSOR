@@ -284,6 +284,21 @@ import { createLogger, MetricsRegistry, runHealthChecks, type Logger } from "@of
 import { checkDbHealth, getOwnOrganization } from "@offensor/data";
 import { createHash } from "node:crypto";
 import { parseLead, recordLead, allowLead } from "./leads/leads.js";
+import { createSlidingWindowLimiter } from "./http/rate-limit.js";
+
+/**
+ * Login brute-force throttle. Keyed by remote-IP hash + email so an attacker
+ * cannot lock out a victim by guessing against their address from elsewhere,
+ * and cannot cheaply spray many passwords from one origin. The key is reset on
+ * a successful authentication so legitimate users are never progressively
+ * penalised. In-memory and per-process (see http/rate-limit.ts).
+ */
+const loginLimiter = createSlidingWindowLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
+
+/** Exposed for tests to clear throttling state between cases. */
+export function resetLoginLimiter(): void {
+  loginLimiter.reset();
+}
 
 /** First hop from x-forwarded-for, or null. One-way hashed before storage. */
 function remoteHashFrom(headers: RequestContext["headers"]): string | null {
@@ -675,7 +690,23 @@ export function buildRouter(services: AppServices): Router {
       const email = reqStr(b, "email");
       const password = reqStr(b, "password");
       const orgId = typeof b.orgId === "string" ? (b.orgId as OrgId) : undefined;
+
+      // Brute-force throttle: count every attempt per (remote-IP hash + email).
+      // When no client IP is available (e.g. internal tests) the key is empty
+      // and the limiter does not throttle.
+      const ipHash = remoteHashFrom(ctx.headers) ?? "";
+      const loginKey = ipHash ? `${ipHash}:${email.toLowerCase()}` : "";
+      if (!loginLimiter.hit(loginKey)) {
+        ctx.log.warn("login throttled", { reason: "rate_limited" });
+        return json(429, {
+          error: { code: "rate_limited", message: "too many login attempts; please try again later" },
+        });
+      }
+
       const result = await services.auth.login({ email, password, ...(orgId ? { orgId } : {}) });
+      // A completed authentication clears the counter so a legitimate user who
+      // mistyped a few times is not progressively penalised after succeeding.
+      if (loginKey && result.kind !== "org_selection_required") loginLimiter.reset(loginKey);
       if (result.kind === "org_selection_required") {
         return json(200, {
           status: "org_selection_required",

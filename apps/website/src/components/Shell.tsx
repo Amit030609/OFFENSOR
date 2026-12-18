@@ -8,7 +8,7 @@ import { Link, useLocation } from "../site/router.js";
 import { Mark } from "./Brand.js";
 import { Caret, Menu, Close } from "./icons.js";
 import { Button, Container } from "./primitives.js";
-import { PRIMARY_NAV, productMega, footerColumns, SITE } from "../content/site.js";
+import { PRIMARY_NAV, productMega, footerColumns, SITE, CONSOLE_LOGIN_URL } from "../content/site.js";
 import { PRODUCTS } from "../content/products.js";
 
 function Header() {
@@ -80,8 +80,8 @@ function Header() {
           <div className="site-header__spacer" />
 
           <div className="site-header__cta">
-            <Button to="/platform" variant="outline">
-              Explore platform
+            <Button href={CONSOLE_LOGIN_URL} variant="ghost">
+              Customer login
             </Button>
             <Button to="/contact" variant="primary" arrow>
               Request a demo
@@ -157,6 +157,14 @@ function Header() {
               {p.name}
             </Link>
           ))}
+          <a
+            href={CONSOLE_LOGIN_URL}
+            rel="noopener"
+            className="site-mobile__login"
+            onClick={() => setMobile(false)}
+          >
+            Customer login
+          </a>
           <Button to="/contact" variant="primary" arrow>
             Request a demo
           </Button>
