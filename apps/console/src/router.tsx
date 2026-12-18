@@ -24,6 +24,21 @@ export function navigate(to: string): void {
   window.location.hash = to.startsWith("#") ? to : `#${to}`;
 }
 
+/** The path part of the current hash, with any "?query" stripped (for matching). */
+export function hashPath(hash: string): string {
+  const p = hash.replace(/^#/, "") || "/";
+  const q = p.indexOf("?");
+  return q >= 0 ? p.slice(0, q) : p;
+}
+
+/** Read a query parameter from the current hash (e.g. #/accept?token=abc). */
+export function hashParam(name: string): string | null {
+  const h = window.location.hash || "";
+  const q = h.indexOf("?");
+  if (q < 0) return null;
+  return new URLSearchParams(h.slice(q + 1)).get(name);
+}
+
 function matchRoute(pattern: string, path: string): Record<string, string> | null {
   const pp = pattern.split("/").filter(Boolean);
   const ap = path.split("/").filter(Boolean);

@@ -1,9 +1,13 @@
 import { useEffect } from "react";
 import { useAuth } from "./auth.js";
-import { useHashRoute, matchFirst, navigate, type Route } from "./router.js";
+import { useHashRoute, matchFirst, navigate, hashPath, type Route } from "./router.js";
 import { ToastProvider, Empty } from "./components/ui.js";
 import { Shell } from "./components/Shell.js";
 import { Login } from "./screens/Login.js";
+import { AcceptInvite } from "./screens/AcceptInvite.js";
+import { Recover } from "./screens/Recover.js";
+import { AccountSecurity } from "./screens/AccountSecurity.js";
+import { Welcome } from "./screens/Welcome.js";
 import { Scopes } from "./screens/engine/Scopes.js";
 import { Runs } from "./screens/engine/Runs.js";
 import { RunDetail } from "./screens/engine/RunDetail.js";
@@ -48,7 +52,7 @@ import { Reports as ReportingReports } from "./screens/reporting/Reports.js";
 import { Administration } from "./screens/admin/Administration.js";
 import { PlatformApp } from "./platform/PlatformApp.js";
 
-const ROUTES: Route[] = [
+export const ROUTES: Route[] = [
   { path: "/", render: () => <CommandOverview /> },
   { path: "/command/findings", render: () => <CommandFindings /> },
   { path: "/command/risk", render: () => <CommandRisk /> },
@@ -91,7 +95,12 @@ const ROUTES: Route[] = [
   { path: "/governance/erasure", render: () => <GovernanceErasure /> },
   { path: "/reporting", render: () => <ReportingReports /> },
   { path: "/admin", render: () => <Administration /> },
+  { path: "/account/security", render: () => <AccountSecurity /> },
+  { path: "/welcome", render: () => <Welcome /> },
 ];
+
+/** Public (unauthenticated) customer routes: the auth gate leaves these alone. */
+export const PUBLIC_PATHS = new Set(["/login", "/accept", "/recover"]);
 
 function SoonProduct({ which }: { which: string }) {
   const label = which.charAt(0).toUpperCase() + which.slice(1);
@@ -107,26 +116,30 @@ function SoonProduct({ which }: { which: string }) {
 export function App() {
   const { session } = useAuth();
   const hash = useHashRoute();
-  const path = (hash || "#/").replace(/^#/, "") || "/";
+  const path = hashPath(hash);
 
   // The platform (Super Admin) control plane is a separate application with its
   // own authentication. It must be handled separately from the tenant auth gate
   // so a platform visitor is never bounced to the customer login.
   const isPlatform = path === "/platform" || path.startsWith("/platform/");
+  const isPublic = PUBLIC_PATHS.has(path);
 
-  // Auth gate: everything except the login screen requires a session. Skipped
-  // on platform paths, which PlatformApp gates independently.
+  // Auth gate: everything except the public customer screens (login, invitation
+  // acceptance, recovery) requires a session. Skipped on platform paths, which
+  // PlatformApp gates independently.
   useEffect(() => {
     if (isPlatform) return;
-    if (!session && path !== "/login") navigate("#/login");
+    if (!session && !isPublic) navigate("#/login");
     if (session && path === "/login") navigate("#/");
-  }, [session, path, isPlatform]);
+  }, [session, path, isPlatform, isPublic]);
 
   if (isPlatform) return <PlatformApp />;
 
   return (
     <ToastProvider>
       {(() => {
+        if (path === "/accept") return <AcceptInvite />;
+        if (path === "/recover") return <Recover />;
         if (path === "/login" || !session) return <Login />;
 
         if (path.startsWith("/soon/")) {

@@ -183,9 +183,12 @@ export function Shell({ children }: { children: ReactNode }) {
           <span className="cx-orgchip" title="Organisation">
             <span aria-hidden>⬡</span> {session ? shortId(session.orgId, 8) : "—"}
           </span>
-          <button type="button" className="cx-userchip" onClick={() => void logout()} title="Sign out">
+          <a className="cx-userchip" href="#/account/security" title="Account security">
             <span className="cx-avatar" aria-hidden>{initials}</span>
             {session?.role}
+          </a>
+          <button type="button" className="cx-userchip" onClick={() => void logout()} title="Sign out">
+            Sign out
           </button>
         </div>
       </header>
