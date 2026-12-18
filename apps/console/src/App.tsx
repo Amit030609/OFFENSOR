@@ -37,6 +37,9 @@ import { Risk as CommandRisk } from "./screens/command/Risk.js";
 import { Search as CommandSearch } from "./screens/command/Search.js";
 import { Remediation as CommandRemediation } from "./screens/command/Remediation.js";
 import { Notifications as CommandAlerts } from "./screens/command/Notifications.js";
+import { Inventory as GovernanceInventory } from "./screens/governance/Inventory.js";
+import { Retention as GovernanceRetention } from "./screens/governance/Retention.js";
+import { Erasure as GovernanceErasure } from "./screens/governance/Erasure.js";
 
 const ROUTES: Route[] = [
   { path: "/", render: () => <CommandOverview /> },
@@ -72,6 +75,9 @@ const ROUTES: Route[] = [
   { path: "/darkwatch/monitoring", render: () => <DarkwatchMonitoring /> },
   { path: "/darkwatch/intel", render: () => <DarkwatchIntelligence /> },
   { path: "/darkwatch/cases", render: () => <DarkwatchCases /> },
+  { path: "/governance/inventory", render: () => <GovernanceInventory /> },
+  { path: "/governance/retention", render: () => <GovernanceRetention /> },
+  { path: "/governance/erasure", render: () => <GovernanceErasure /> },
 ];
 
 function SoonProduct({ which }: { which: string }) {

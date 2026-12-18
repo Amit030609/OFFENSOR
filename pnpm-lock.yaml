@@ -365,6 +365,25 @@ importers:
         specifier: ^3.0.5
         version: 3.2.7(@types/node@22.20.8)
 
+  packages/governance:
+    dependencies:
+      '@offensor/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@offensor/data':
+        specifier: workspace:*
+        version: link:../data
+      '@offensor/platform-core':
+        specifier: workspace:*
+        version: link:../platform-core
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.7
+        version: 22.20.8
+      vitest:
+        specifier: ^3.0.5
+        version: 3.2.7(@types/node@22.20.8)
+
   packages/iam:
     dependencies:
       '@offensor/data':
@@ -595,6 +614,9 @@ importers:
       '@offensor/forecast':
         specifier: workspace:*
         version: link:../../packages/forecast
+      '@offensor/governance':
+        specifier: workspace:*
+        version: link:../../packages/governance
       '@offensor/iam':
         specifier: workspace:*
         version: link:../../packages/iam

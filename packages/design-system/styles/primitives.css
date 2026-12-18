@@ -72,6 +72,10 @@
 .ofs-btn--ghost { background: transparent; color: var(--ofs-text); border-color: var(--ofs-border-strong); }
 .ofs-btn--ghost:hover { background: rgba(10, 11, 14, 0.04); }
 
+/* Danger = destructive, irreversible actions (e.g. tenant erasure). */
+.ofs-btn--danger { background: var(--ofs-danger, #c0392b); color: #fff; font-weight: var(--ofs-fw-semibold); border-color: transparent; }
+.ofs-btn--danger:hover { background: #a83224; }
+
 .ofs-btn--sm { padding: 6px 12px; font-size: var(--ofs-fs-sm); }
 
 /* ---- Cards --------------------------------------------------------------- */

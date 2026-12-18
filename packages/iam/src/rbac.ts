@@ -42,6 +42,10 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "evidence:*",
     "finding:*",
     "audit:read",
+    // Data governance: admins configure retention and view the inventory and
+    // erasure ledger, but tenant ERASURE is deliberately owner-only (*:*).
+    "governance:read",
+    "governance:manage",
   ],
   operator: [
     "org:read",
@@ -88,6 +92,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "command:read",
     "command:create",
     "command:update",
+    "governance:read",
     "evidence:read",
     "evidence:create",
     "finding:read",
@@ -121,6 +126,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "intel:read",
     "intel:create",
     "command:read",
+    "governance:read",
     "evidence:read",
     "evidence:create",
     "finding:read",
@@ -143,6 +149,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "integrations:read",
     "intel:read",
     "command:read",
+    "governance:read",
     "evidence:read",
     "finding:read",
   ],
