@@ -26,6 +26,67 @@ export interface MigrateResult {
   skipped: string[];
 }
 
+export interface MigrationEntry {
+  /** Filename, e.g. "0007_arena_benchmark.sql". */
+  readonly file: string;
+  /** Parsed leading sequence number, e.g. 7. */
+  readonly sequence: number;
+  /** SHA-256 of the file contents (hex). */
+  readonly checksum: string;
+}
+
+export interface MigrationManifest {
+  readonly entries: MigrationEntry[];
+  /** True when numbering starts at 1 and increases by exactly 1 with no gaps or duplicates. */
+  readonly gapless: boolean;
+  /** Human-readable problems; empty when the manifest is a clean, ordered sequence. */
+  readonly problems: string[];
+}
+
+/**
+ * Read and verify the migration directory as a deployment preflight, WITHOUT
+ * touching a database. A production deploy runs migrations in filename order
+ * (see {@link runMigrations}); this proves that order is a gapless, strictly
+ * increasing sequence `0001, 0002, …` with unique numbers, so a mis-numbered
+ * or duplicated file is caught before it reaches a cluster. The checksums are
+ * the same SHA-256 the runner records, so this also surfaces the exact set a
+ * deploy will apply.
+ */
+export function verifyMigrationManifest(dir: string = defaultMigrationsDir()): MigrationManifest {
+  const files = readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
+
+  const problems: string[] = [];
+  const entries: MigrationEntry[] = files.map((file) => {
+    const m = /^(\d+)[_-]/.exec(file);
+    const sequence = m ? Number.parseInt(m[1]!, 10) : Number.NaN;
+    if (!m) problems.push(`${file}: missing leading numeric sequence (expected e.g. 0007_name.sql)`);
+    const checksum = createHash("sha256").update(readFileSync(join(dir, file), "utf8")).digest("hex");
+    return { file, sequence, checksum };
+  });
+
+  // Gapless check: sequences must be 1,2,3,… with no repeats or holes.
+  let gapless = entries.length > 0 && entries.every((e) => Number.isInteger(e.sequence));
+  const seen = new Set<number>();
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i]!;
+    if (!Number.isInteger(e.sequence)) continue;
+    if (seen.has(e.sequence)) {
+      problems.push(`duplicate migration sequence ${e.sequence} (${e.file})`);
+      gapless = false;
+    }
+    seen.add(e.sequence);
+    const expected = i + 1;
+    if (e.sequence !== expected) {
+      problems.push(`${e.file}: sequence ${e.sequence} out of order (expected ${expected})`);
+      gapless = false;
+    }
+  }
+
+  return { entries, gapless, problems };
+}
+
 export async function runMigrations(
   options: { dir?: string; useTestDb?: boolean } = {},
 ): Promise<MigrateResult> {
