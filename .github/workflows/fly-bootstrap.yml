@@ -1,0 +1,34 @@
+name: Fly Bootstrap Founder Super Admin
+
+# Securely provisions the first Founder Super Admin by minting AND consuming the
+# single-use bootstrap token inside the app container in one process, so the
+# token never appears in any log. The founder's email + chosen password come
+# from masked secrets; neither is echoed. Idempotent: refuses to create a second
+# admin if one exists. No default or hardcoded password is ever created.
+on:
+  workflow_dispatch:
+
+env:
+  FLY_APP: offensor-app
+
+jobs:
+  bootstrap:
+    name: Provision Founder Super Admin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Guard
+        run: |
+          [ -n "${{ secrets.FLY_API_TOKEN }}" ] || { echo "::error::FLY_API_TOKEN missing"; exit 1; }
+          [ -n "${{ secrets.FOUNDER_EMAIL }}" ] || { echo "::error::FOUNDER_EMAIL secret missing"; exit 1; }
+          [ -n "${{ secrets.FOUNDER_INITIAL_PASSWORD }}" ] || { echo "::error::FOUNDER_INITIAL_PASSWORD secret missing (min 12 chars)"; exit 1; }
+      - name: Bootstrap inside the container
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          FOUNDER_EMAIL: ${{ secrets.FOUNDER_EMAIL }}
+          FOUNDER_INITIAL_PASSWORD: ${{ secrets.FOUNDER_INITIAL_PASSWORD }}
+          FOUNDER_DISPLAY_NAME: ${{ vars.FOUNDER_DISPLAY_NAME }}
+        run: |
+          # Pass the founder values through the SSH environment; flyctl forwards
+          # -C command's process env. We export them on the remote via a wrapper.
+          fly ssh console --app "$FLY_APP" -C "/bin/sh -lc 'FOUNDER_EMAIL=\"$FOUNDER_EMAIL\" FOUNDER_INITIAL_PASSWORD=\"$FOUNDER_INITIAL_PASSWORD\" FOUNDER_DISPLAY_NAME=\"${FOUNDER_DISPLAY_NAME:-Founder}\" node /app/scripts/platform-bootstrap-provision.mjs'"

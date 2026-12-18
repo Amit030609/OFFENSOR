@@ -1,0 +1,24 @@
+name: Fly Doctor (read-only calibration)
+
+# Read-only. Prints the live flyctl's command surface and the account facts the
+# provisioning workflow needs, so real commands are built against the installed
+# version — never guessed. Creates nothing, costs nothing.
+on:
+  workflow_dispatch:
+
+jobs:
+  doctor:
+    name: Calibrate against live Fly tooling
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Run calibration
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "::error::FLY_API_TOKEN secret is not set. Add it in Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          bash scripts/deploy/doctor.sh

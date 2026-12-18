@@ -1,0 +1,40 @@
+name: Fly Production Acceptance
+
+# Runs the full founder+customer journey against the DEPLOYED public API
+# (through the live edge + Caddy): founder login, create org, provision owner,
+# invite admin, single-use activation, admin login, MFA enrol + enforcement,
+# tenant isolation + Super Admin separation. API-level; real-inbox + browser
+# checks are recorded separately. Does not fabricate results.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'API base URL'
+        required: false
+        default: 'https://app.offensor.com/api'
+
+jobs:
+  acceptance:
+    name: Production acceptance journey
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build (for the shared TOTP implementation)
+        run: pnpm -r build
+      - name: Run acceptance journey
+        env:
+          BASE: ${{ github.event.inputs.base }}
+          FOUNDER_EMAIL: ${{ secrets.FOUNDER_EMAIL }}
+          FOUNDER_PASSWORD: ${{ secrets.FOUNDER_INITIAL_PASSWORD }}
+        run: |
+          [ -n "$FOUNDER_EMAIL" ] || { echo "::error::FOUNDER_EMAIL secret missing"; exit 1; }
+          [ -n "$FOUNDER_PASSWORD" ] || { echo "::error::FOUNDER_INITIAL_PASSWORD secret missing"; exit 1; }
+          node scripts/deploy/prod-acceptance.mjs

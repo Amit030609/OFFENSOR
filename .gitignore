@@ -14,3 +14,7 @@ coverage/
 *.pem
 secrets/
 keys/*.private.*
+
+# Python bytecode cache
+__pycache__/
+*.pyc
