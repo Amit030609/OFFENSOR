@@ -77,7 +77,7 @@ async function wipeExisting() {
     for (const t of appendOnly) await db.query(`ALTER TABLE ${t} DISABLE TRIGGER USER`);
     try {
       await db.query(`DELETE FROM organizations WHERE slug = ANY($1)`, [[DEMO.orgSlug, PARTNER.orgSlug]]);
-      await db.query(`DELETE FROM users WHERE email = ANY($1)`, [[DEMO.email, PARTNER.email]]);
+      await db.query(`DELETE FROM users WHERE email = ANY($1) OR email LIKE $2`, [[DEMO.email, PARTNER.email], "%@meridian-demo.offensor.com"]);
     } finally {
       for (const t of appendOnly) await db.query(`ALTER TABLE ${t} ENABLE TRIGGER USER`);
     }
@@ -95,6 +95,18 @@ async function main() {
   await addMembership(ctx, user.id, "admin");
   const principal = { kind: "user", id: user.id, label: DEMO.email };
   const pctx = { ...ctx, principal };
+
+  console.log("[seed] creating demo team roster (for Administration)…");
+  const TEAM = [
+    { email: "ciso@meridian-demo.offensor.com", displayName: "Dana Okafor — CISO (Demo)", role: "owner" },
+    { email: "soc.analyst@meridian-demo.offensor.com", displayName: "Priya Nair — SOC Analyst (Demo)", role: "analyst" },
+    { email: "pentester@meridian-demo.offensor.com", displayName: "Marco Alvarez — Offensive Engineer (Demo)", role: "operator" },
+    { email: "auditor@meridian-demo.offensor.com", displayName: "Lin Wei — Compliance Auditor (Demo)", role: "viewer" },
+  ];
+  for (const m of TEAM) {
+    const tu = await registerUser({ email: m.email, displayName: m.displayName, password: DEMO.password });
+    await addMembership(ctx, tu.id, m.role);
+  }
 
   console.log("[seed] creating assets…");
   const assets = {};

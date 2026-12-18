@@ -134,6 +134,7 @@ _Last updated: 2026-12-17 · whole monorepo gate: typecheck + build + **359 test
 | DarkWatch in demo seed + Partners delegation | ✅ | M8.2; Meridian monitors + simulated collection + contained case; `darkwatch` delegatable product |
 | Licensed intelligence provider integrations (live) | 🚧 | Needs provider credentials + commercial agreements; boundary + fixtures in place |
 | AI threat-intelligence layer (cited, no fabrication) | ⬜ | M8.4 / M11 |
+| Organization & user administration | ✅ | M8.5; IAM membership exposed as tenant-scoped, audited `/admin/*` API (owner/admin only) + console Administration screen; last-owner guard; RLS isolation; invite/role/remove. Backend PR #37; console verified (18/18 browser checks). Scope & rationale in [`M8.5_SCOPE.md`](M8.5_SCOPE.md), [`ADMIN.md`](ADMIN.md) |
 | CTEM + External Attack Surface continuous monitoring | ⬜ | M10 (commercial wedge with DarkWatch) |
 
 ## M9 — Unified Command Centre

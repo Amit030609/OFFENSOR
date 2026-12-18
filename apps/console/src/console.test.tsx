@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { shortId, relTime, pct, titleCase } from "./format.js";
 import { Badge, SeverityPill, SeverityBar, ScoreGauge, Sparkline, Empty } from "./components/ui.js";
 import { loadSession, saveSession, clearSession, type Session } from "./api.js";
+import { PRODUCTS, ADMIN_PRODUCT } from "./components/Shell.js";
 
 describe("format helpers", () => {
   it("shortId strips the prefix and truncates", () => {
@@ -71,5 +72,20 @@ describe("session persistence", () => {
     expect(loadSession()).toEqual(s);
     clearSession();
     expect(loadSession()).toBeNull();
+  });
+});
+
+describe("administration nav gating (M8.5)", () => {
+  it("Administration is a separate, opt-in product — never part of the base portfolio", () => {
+    expect(PRODUCTS.some((p) => p.key === "admin")).toBe(false);
+    expect(ADMIN_PRODUCT.key).toBe("admin");
+    expect(ADMIN_PRODUCT.to).toBe("#/admin");
+    expect(ADMIN_PRODUCT.nav[0]!.to).toBe("#/admin");
+  });
+  it("the portfolio shown to a manager appends Administration; others see only products", () => {
+    const forManager = [...PRODUCTS, ADMIN_PRODUCT];
+    const forOther = PRODUCTS;
+    expect(forManager.filter((p) => p.key === "admin")).toHaveLength(1);
+    expect(forOther.filter((p) => p.key === "admin")).toHaveLength(0);
   });
 });

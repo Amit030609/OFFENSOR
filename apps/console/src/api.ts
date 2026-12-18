@@ -558,6 +558,23 @@ export function loadSession(): Session | null {
 export function saveSession(s: Session): void { localStorage.setItem(TOKEN_KEY, JSON.stringify(s)); }
 export function clearSession(): void { localStorage.removeItem(TOKEN_KEY); }
 
+// ---- Administration (M8.5) ------------------------------------------------
+export interface AdminMember {
+  id: string;
+  email: string;
+  displayName: string;
+  status: "active" | "disabled";
+  role: Role;
+}
+export interface AdminOrganization {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
 async function request<T>(method: string, path: string, opts: { body?: unknown; token?: string } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   const token = opts.token ?? loadSession()?.token;
@@ -866,4 +883,14 @@ export const api = {
   reportRuns: () => request<{ runs: ReportRunView[] }>("GET", "/reporting/runs"),
   generateReport: (reportKey: string, format: "csv" | "html") =>
     request<GeneratedReport>("POST", "/reporting/runs", { body: { reportKey, format } }),
+
+  // administration (M8.5)
+  adminOrganization: () => request<{ organization: AdminOrganization }>("GET", "/admin/organization"),
+  adminMembers: () => request<{ members: AdminMember[] }>("GET", "/admin/members"),
+  inviteMember: (body: { email: string; displayName: string; role: Role; initialPassword: string }) =>
+    request<{ member: AdminMember }>("POST", "/admin/members", { body }),
+  updateMemberRole: (userId: string, role: Role) =>
+    request<{ member: AdminMember }>("PATCH", `/admin/members/${encodeURIComponent(userId)}/role`, { body: { role } }),
+  removeMember: (userId: string) =>
+    request<{ ok: boolean }>("DELETE", `/admin/members/${encodeURIComponent(userId)}`),
 };
