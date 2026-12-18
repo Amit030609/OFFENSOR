@@ -142,10 +142,13 @@ describe("exposure — discovery, surface & exposures", () => {
     const s = await verifiedDomainScope(c, "acme.example");
     await runDiscovery(c, { scopeId: s.id });
     const exp = (await listExposures(c))[0]!;
+    // Append-only is enforced in two layers: the app role is granted only
+    // SELECT+INSERT (so a clean DB refuses with "permission denied"), and a
+    // deny_mutation trigger blocks any role that does hold the grant.
     await expect(withTenant(c, (db) => db.query(`UPDATE exposure_events SET kind = 'x' WHERE exposure_id = $1`, [exp.id])))
-      .rejects.toThrow(/append-only|deny|not allowed|mutation/i);
+      .rejects.toThrow(/permission denied|append-only|deny|not allowed|mutation/i);
     await expect(withTenant(c, (db) => db.query(`DELETE FROM exposure_events WHERE exposure_id = $1`, [exp.id])))
-      .rejects.toThrow(/append-only|deny|not allowed|mutation/i);
+      .rejects.toThrow(/permission denied|append-only|deny|not allowed|mutation/i);
   });
 
   it("detects a RETURNED exposure after it was resolved", async () => {
