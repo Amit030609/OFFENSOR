@@ -28,6 +28,7 @@ import {
 import { withAdmin, type Querier } from "@offensor/data";
 import { hashPassword, verifyPassword, WeakPasswordError } from "./password.js";
 import { TokenService } from "./tokens.js";
+import { verifyTotp } from "./platform-mfa.js";
 
 // ---------------------------------------------------------------------------
 // Typed ids
@@ -61,6 +62,15 @@ export class BootstrapError extends Error {
   }
 }
 
+/** Thrown when the password is correct but a (further) MFA code is required. */
+export class MfaRequiredError extends Error {
+  readonly status = 401;
+  constructor(message = "multi-factor authentication code required") {
+    super(message);
+    this.name = "MfaRequiredError";
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -79,6 +89,7 @@ export interface ResolvedPlatformSession {
   sessionId: string;
   adminId: string;
   userId: string;
+  email: string;
 }
 
 export interface PlatformOverview {
@@ -349,13 +360,14 @@ export class PlatformAuthService {
   async login(
     email: string,
     password: string,
+    mfaCode?: string,
     ttlMs: number = DEFAULT_PLATFORM_SESSION_TTL_MS,
   ): Promise<PlatformLoginResult> {
     const normalized = email.trim().toLowerCase();
     const result = await withAdmin(async (db) => {
-      const row = await db.maybeOne<AdminRow & { password_hash: string | null }>(
+      const row = await db.maybeOne<AdminRow & { password_hash: string | null; mfa_secret: string | null }>(
         `SELECT pa.id, pa.user_id, u.email, u.display_name, pa.status,
-                pa.is_founder, pa.mfa_enabled, pa.created_at, c.password_hash
+                pa.is_founder, pa.mfa_enabled, pa.mfa_secret, pa.created_at, c.password_hash
          FROM platform_admins pa
          JOIN users u ON u.id = pa.user_id
          LEFT JOIN user_credentials c ON c.user_id = pa.user_id
@@ -374,6 +386,23 @@ export class PlatformAuthService {
           metadata: { reason: row ? "bad_password_or_suspended" : "unknown" },
         });
         return null;
+      }
+
+      // MFA gate: password is correct; if MFA is enabled a valid TOTP is needed.
+      if (row.mfa_enabled && row.mfa_secret) {
+        if (!mfaCode) {
+          return { mfaRequired: true as const };
+        }
+        if (!verifyTotp(row.mfa_secret, mfaCode)) {
+          await appendPlatformEventIn(db, {
+            actorAdminId: row.id,
+            actorLabel: normalized,
+            action: "platform:login",
+            outcome: "deny",
+            metadata: { reason: "bad_mfa_code" },
+          });
+          return { badMfa: true as const };
+        }
       }
 
       const sessionId = PlatformSessionId.generate();
@@ -400,6 +429,8 @@ export class PlatformAuthService {
     });
 
     if (!result) throw new InvalidPlatformCredentialsError();
+    if ("mfaRequired" in result) throw new MfaRequiredError();
+    if ("badMfa" in result) throw new InvalidPlatformCredentialsError("invalid authentication code");
     return result;
   }
 
@@ -416,11 +447,13 @@ export class PlatformAuthService {
         expires_at: Date;
         revoked_at: Date | null;
         admin_status: string;
+        email: string;
       }>(
         `SELECT ps.id, ps.admin_id, ps.token_hash, ps.expires_at, ps.revoked_at,
-                pa.status AS admin_status
+                pa.status AS admin_status, u.email
          FROM platform_sessions ps
          JOIN platform_admins pa ON pa.id = ps.admin_id
+         JOIN users u ON u.id = pa.user_id
          WHERE ps.id = $1`,
         [v.payload.sid],
       );
@@ -432,6 +465,7 @@ export class PlatformAuthService {
         sessionId: row.id,
         adminId: row.admin_id,
         userId: v.payload.uid,
+        email: row.email,
       };
     });
   }

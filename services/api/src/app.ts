@@ -32,7 +32,23 @@ import {
   platformOverview,
   listPlatformEvents,
   InvalidPlatformCredentialsError,
+  MfaRequiredError,
   BootstrapError,
+  listOrganizations as platformListOrganizations,
+  getOrganizationDetail as platformGetOrganizationDetail,
+  createOrganizationAsPlatform,
+  updateOrganization as platformUpdateOrganization,
+  setOrganizationStatus,
+  inviteUserToOrg,
+  setMemberRole as platformSetMemberRole,
+  setUserStatus,
+  revokeUserSessions,
+  userAccessHistory,
+  listModules,
+  beginMfaEnrolment,
+  confirmMfaEnrolment,
+  disableMfa,
+  consumeRecovery,
   type Role,
   type Subject,
 } from "@offensor/iam";
@@ -804,8 +820,9 @@ export function buildRouter(services: AppServices): Router {
     return m ? (m[1] ?? null) : null;
   };
   interface PlatformCtx extends RequestContext {
-    platform: { sessionId: string; adminId: string; userId: string };
+    platform: { sessionId: string; adminId: string; userId: string; email: string };
   }
+  const platformActor = (ctx: PlatformCtx) => ({ adminId: ctx.platform.adminId, label: ctx.platform.email });
   const platformAuthed =
     (handler: (ctx: PlatformCtx) => Promise<ReturnType<typeof json>> | ReturnType<typeof json>) =>
     async (ctx: RequestContext) => {
@@ -848,6 +865,7 @@ export function buildRouter(services: AppServices): Router {
       const b = asRecord(ctx.body);
       const email = reqStr(b, "email");
       const password = reqStr(b, "password");
+      const mfaCode = typeof b.mfaCode === "string" ? b.mfaCode : undefined;
       const ipHash = remoteHashFrom(ctx.headers) ?? "";
       const key = ipHash ? `platform:${ipHash}:${email.toLowerCase()}` : "";
       if (!platformLoginLimiter.hit(key)) {
@@ -855,16 +873,21 @@ export function buildRouter(services: AppServices): Router {
         return json(429, { error: { code: "rate_limited", message: "too many login attempts; please try again later" } });
       }
       try {
-        const { token, admin } = await services.platformAuth.login(email, password);
+        const { token, admin } = await services.platformAuth.login(email, password, mfaCode);
         if (key) platformLoginLimiter.reset(key);
         return json(200, {
           status: "authenticated",
           token,
-          admin: { id: admin.id, email: admin.email, displayName: admin.displayName, isFounder: admin.isFounder },
+          admin: { id: admin.id, email: admin.email, displayName: admin.displayName, isFounder: admin.isFounder, mfaEnabled: admin.mfaEnabled },
         });
       } catch (e) {
+        if (e instanceof MfaRequiredError) {
+          // Password accepted; the client must supply a TOTP code. Not an error
+          // the UI should surface as a credential failure.
+          return json(200, { status: "mfa_required" });
+        }
         if (e instanceof InvalidPlatformCredentialsError) {
-          return json(401, { error: { code: "invalid_credentials", message: "invalid platform credentials" } });
+          return json(401, { error: { code: "invalid_credentials", message: e.message } });
         }
         throw e;
       }
@@ -904,6 +927,164 @@ export function buildRouter(services: AppServices): Router {
       const limit = raw ? Number(raw) : 100;
       return json(200, { items: await listPlatformEvents(Number.isFinite(limit) ? limit : 100) });
     }),
+  });
+
+  // Map a BootstrapError (used across platform management ops) to a response.
+  const platformOp =
+    (handler: (ctx: PlatformCtx) => Promise<ReturnType<typeof json>>) =>
+    platformAuthed(async (ctx) => {
+      try {
+        return await handler(ctx);
+      } catch (e) {
+        if (e instanceof BootstrapError) {
+          return json(e.status, { error: { code: "platform_op_failed", message: e.message } });
+        }
+        throw e;
+      }
+    });
+
+  // ---- organisation management ----
+  router.add({
+    method: "GET",
+    pattern: "/platform/organizations",
+    handler: platformAuthed(async () => json(200, { items: await platformListOrganizations() })),
+  });
+  router.add({
+    method: "POST",
+    pattern: "/platform/organizations",
+    handler: platformOp(async (ctx) => {
+      const b = asRecord(ctx.body);
+      const org = await createOrganizationAsPlatform(platformActor(ctx), { name: reqStr(b, "name"), slug: reqStr(b, "slug") });
+      return json(201, { organization: org });
+    }),
+  });
+  router.add({
+    method: "GET",
+    pattern: "/platform/organizations/:id",
+    handler: platformAuthed(async (ctx) => {
+      const detail = await platformGetOrganizationDetail(ctx.params.id!);
+      if (!detail) return json(404, { error: { code: "not_found", message: "organisation not found" } });
+      return json(200, { organization: detail });
+    }),
+  });
+  router.add({
+    method: "POST",
+    pattern: "/platform/organizations/:id",
+    handler: platformOp(async (ctx) => {
+      const b = asRecord(ctx.body);
+      const org = await platformUpdateOrganization(platformActor(ctx), ctx.params.id!, reqStr(b, "name"));
+      return json(200, { organization: org });
+    }),
+  });
+  router.add({
+    method: "POST",
+    pattern: "/platform/organizations/:id/status",
+    handler: platformOp(async (ctx) => {
+      const b = asRecord(ctx.body);
+      const status = reqStr(b, "status") as "active" | "suspended" | "closed";
+      const org = await setOrganizationStatus(platformActor(ctx), ctx.params.id!, status);
+      return json(200, { organization: org });
+    }),
+  });
+
+  // ---- user / membership management ----
+  router.add({
+    method: "POST",
+    pattern: "/platform/organizations/:id/users",
+    handler: platformOp(async (ctx) => {
+      const b = asRecord(ctx.body);
+      const user = await inviteUserToOrg(platformActor(ctx), {
+        orgId: ctx.params.id!,
+        email: reqStr(b, "email"),
+        displayName: reqStr(b, "displayName"),
+        role: reqStr(b, "role") as Role,
+        initialPassword: reqStr(b, "initialPassword"),
+      });
+      return json(201, { user });
+    }),
+  });
+  router.add({
+    method: "POST",
+    pattern: "/platform/organizations/:id/users/:userId/role",
+    handler: platformOp(async (ctx) => {
+      const b = asRecord(ctx.body);
+      await platformSetMemberRole(platformActor(ctx), ctx.params.id!, ctx.params.userId!, reqStr(b, "role") as Role);
+      return json(200, { ok: true });
+    }),
+  });
+  router.add({
+    method: "POST",
+    pattern: "/platform/users/:userId/status",
+    handler: platformOp(async (ctx) => {
+      const b = asRecord(ctx.body);
+      await setUserStatus(platformActor(ctx), ctx.params.userId!, reqStr(b, "status") as "active" | "disabled");
+      return json(200, { ok: true });
+    }),
+  });
+  router.add({
+    method: "POST",
+    pattern: "/platform/users/:userId/revoke-sessions",
+    handler: platformOp(async (ctx) => {
+      const revoked = await revokeUserSessions(platformActor(ctx), ctx.params.userId!);
+      return json(200, { ok: true, revoked });
+    }),
+  });
+  router.add({
+    method: "GET",
+    pattern: "/platform/users/:userId/access-history",
+    handler: platformAuthed(async (ctx) =>
+      json(200, { items: await userAccessHistory(ctx.params.userId!) }),
+    ),
+  });
+
+  // ---- product modules ----
+  router.add({
+    method: "GET",
+    pattern: "/platform/modules",
+    handler: platformAuthed(async () => json(200, { items: listModules() })),
+  });
+
+  // ---- MFA enrolment for the current platform admin ----
+  router.add({
+    method: "POST",
+    pattern: "/platform/mfa/begin",
+    handler: platformOp(async (ctx) => json(200, await beginMfaEnrolment(platformActor(ctx)))),
+  });
+  router.add({
+    method: "POST",
+    pattern: "/platform/mfa/confirm",
+    handler: platformOp(async (ctx) => {
+      const b = asRecord(ctx.body);
+      await confirmMfaEnrolment(platformActor(ctx), reqStr(b, "code"));
+      return json(200, { ok: true, mfaEnabled: true });
+    }),
+  });
+  router.add({
+    method: "POST",
+    pattern: "/platform/mfa/disable",
+    handler: platformOp(async (ctx) => {
+      const b = asRecord(ctx.body);
+      await disableMfa(platformActor(ctx), reqStr(b, "code"));
+      return json(200, { ok: true, mfaEnabled: false });
+    }),
+  });
+
+  // ---- account recovery (consume a CLI-issued one-time token; public) ----
+  router.add({
+    method: "POST",
+    pattern: "/platform/recovery/consume",
+    handler: async (ctx) => {
+      const b = asRecord(ctx.body);
+      try {
+        await consumeRecovery(reqStr(b, "token"), reqStr(b, "newPassword"));
+        return json(200, { status: "recovered" });
+      } catch (e) {
+        if (e instanceof BootstrapError) {
+          return json(e.status, { error: { code: "recovery_failed", message: e.message } });
+        }
+        throw e;
+      }
+    },
   });
 
   // --- authenticated ------------------------------------------------------
