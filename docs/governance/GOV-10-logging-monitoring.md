@@ -18,7 +18,7 @@ prove what happened, without leaking sensitive data.
 | **Immutable** security audit trail | Implemented | `audit_log` append-only via `deny_mutation` trigger; `packages/audit` + `audit-db.test.ts` |
 | Audit records attribute actor, action, resource, outcome | Implemented | `appendAudit`/`queryAudit` schema (`packages/audit`) |
 | Tenant-scoped audit querying | Implemented | `queryAudit` under RLS |
-| HTTP security response headers | **Planned** | Not yet set on API responses; scheduled for the verification hardening pass |
+| HTTP security response headers (nosniff, frame-deny, referrer-policy, request-id) | Implemented | `services/api/src/http/server.ts` sets them on every response; `services/api/test/security-hardening.test.ts` |
 
 ## Responsibilities
 
@@ -28,4 +28,4 @@ scraper and ship logs to a retention-compliant sink.
 ## Gaps & not-yet-done
 
 - Centralised log aggregation/alerting is an operator deployment choice.
-- Security response headers are Planned.
+- HSTS/CSP are set at the TLS-terminating edge in production, not by the app.

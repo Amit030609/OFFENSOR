@@ -15,6 +15,17 @@ export const SITE = {
     "Offensor is one integrated platform for cybersecurity and digital resilience — authorised assessment, continuous validation, cryptographically signed evidence, governance, exposure monitoring and a unified command centre.",
 } as const;
 
+/**
+ * Where "Customer Login" sends an existing customer: the operator console's
+ * sign-in screen. Build-time configurable via VITE_CONSOLE_URL so the same
+ * site build points at local, staging or production consoles. The default is
+ * the console path on the primary domain; locally the console runs separately
+ * (see INSTALL.md) — set VITE_CONSOLE_URL=http://127.0.0.1:4174/#/login then.
+ */
+export const CONSOLE_LOGIN_URL: string =
+  (typeof import.meta !== "undefined" && (import.meta as { env?: Record<string, string> }).env?.VITE_CONSOLE_URL) ||
+  "https://console.offensor.com/#/login";
+
 /** Primary header navigation (only destinations that exist are linked). */
 export interface NavItem {
   label: string;

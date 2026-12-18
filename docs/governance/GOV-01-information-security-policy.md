@@ -35,6 +35,5 @@ repository, and everyone who contributes to or operates the platform.
 ## Gaps & not-yet-done
 
 - Not running in production; no production operational history.
-- Cross-cutting hardening (HTTP security headers, login brute-force throttling)
-  is **Planned** and scheduled for the verification pass (see GOV-02, GOV-06,
-  GOV-10).
+- Cross-cutting hardening (HTTP security response headers, login brute-force
+  throttling) is **Implemented** and tested (`services/api/test/security-hardening.test.ts`).

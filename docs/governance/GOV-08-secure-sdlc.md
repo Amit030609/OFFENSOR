@@ -26,4 +26,4 @@ Engineering owns secure coding, tests and review; CI enforces gates.
 ## Gaps & not-yet-done
 
 - Automated dependency-vulnerability scanning (SCA) in CI is **Planned**.
-- HTTP security response headers are **Planned** (GOV-10).
+- HTTP security response headers are Implemented (GOV-10).
