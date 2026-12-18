@@ -4,6 +4,13 @@ import { shortId, relTime, pct, titleCase } from "./format.js";
 import { Badge, SeverityPill, SeverityBar, ScoreGauge, Sparkline, Empty } from "./components/ui.js";
 import { loadSession, saveSession, clearSession, type Session } from "./api.js";
 import { PRODUCTS, ADMIN_PRODUCT } from "./components/Shell.js";
+import {
+  loadPlatformSession,
+  savePlatformSession,
+  clearPlatformSession,
+  type PlatformSession,
+} from "./platform/platformClient.js";
+import { PlatformModules } from "./platform/screens/Modules.js";
 
 describe("format helpers", () => {
   it("shortId strips the prefix and truncates", () => {
@@ -98,5 +105,57 @@ describe("administration nav gating (M8.5)", () => {
     const forOther = PRODUCTS;
     expect(forManager.filter((p) => p.key === "admin")).toHaveLength(1);
     expect(forOther.filter((p) => p.key === "admin")).toHaveLength(0);
+  });
+});
+
+describe("platform (Super Admin) console", () => {
+  beforeAll(() => {
+    const store = new Map<string, string>();
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+      clear: () => store.clear(),
+    };
+  });
+
+  it("stores its session under a key separate from the tenant session", () => {
+    // A platform (Super Admin) session must never be confused with a customer
+    // session: distinct storage, distinct bearer token.
+    clearSession();
+    clearPlatformSession();
+    expect(loadPlatformSession()).toBeNull();
+
+    const ps: PlatformSession = {
+      token: "ptok",
+      adminId: "padm_1",
+      email: "founder@example.com",
+      displayName: "Founder",
+      isFounder: true,
+      mfaEnabled: false,
+    };
+    savePlatformSession(ps);
+    expect(loadPlatformSession()).toEqual(ps);
+
+    // Writing a tenant session must not touch the platform session and vice versa.
+    const ts: Session = { token: "ttok", userId: "usr_1", orgId: "org_1", role: "admin" };
+    saveSession(ts);
+    expect(loadPlatformSession()).toEqual(ps);
+    expect(loadSession()).toEqual(ts);
+    expect(ps.token).not.toEqual(ts.token);
+
+    clearSession();
+    expect(loadPlatformSession()).toEqual(ps); // clearing tenant leaves platform intact
+    clearPlatformSession();
+    expect(loadPlatformSession()).toBeNull();
+    saveSession(ts);
+    expect(loadSession()).toEqual(ts);
+    clearSession();
+  });
+
+  it("Modules screen states honestly that entitlements are not yet per-organisation", () => {
+    const html = renderToStaticMarkup(<PlatformModules />);
+    expect(html).toContain("Product modules");
+    expect(html).toContain("entitlement");
   });
 });

@@ -46,6 +46,7 @@ import { Retention as GovernanceRetention } from "./screens/governance/Retention
 import { Erasure as GovernanceErasure } from "./screens/governance/Erasure.js";
 import { Reports as ReportingReports } from "./screens/reporting/Reports.js";
 import { Administration } from "./screens/admin/Administration.js";
+import { PlatformApp } from "./platform/PlatformApp.js";
 
 const ROUTES: Route[] = [
   { path: "/", render: () => <CommandOverview /> },
@@ -108,11 +109,20 @@ export function App() {
   const hash = useHashRoute();
   const path = (hash || "#/").replace(/^#/, "") || "/";
 
-  // Auth gate: everything except the login screen requires a session.
+  // The platform (Super Admin) control plane is a separate application with its
+  // own authentication. It must be handled separately from the tenant auth gate
+  // so a platform visitor is never bounced to the customer login.
+  const isPlatform = path === "/platform" || path.startsWith("/platform/");
+
+  // Auth gate: everything except the login screen requires a session. Skipped
+  // on platform paths, which PlatformApp gates independently.
   useEffect(() => {
+    if (isPlatform) return;
     if (!session && path !== "/login") navigate("#/login");
     if (session && path === "/login") navigate("#/");
-  }, [session, path]);
+  }, [session, path, isPlatform]);
+
+  if (isPlatform) return <PlatformApp />;
 
   return (
     <ToastProvider>
