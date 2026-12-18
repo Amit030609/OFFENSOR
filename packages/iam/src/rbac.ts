@@ -48,6 +48,10 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "governance:manage",
     "reporting:read",
     "reporting:generate",
+    // Organisation administration: manage the org's own members and roles.
+    // Owner has this via "*:*"; it is withheld from operator/analyst/viewer.
+    "members:read",
+    "members:manage",
   ],
   operator: [
     "org:read",
