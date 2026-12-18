@@ -12,7 +12,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { tenant, type OrgId } from "@offensor/platform-core";
 import { withAdmin, closeAllPools, createOrganization, loadDotenv } from "@offensor/data";
-import { registerUser, addMembership, initBootstrap } from "@offensor/iam";
+import { registerUser, addMembership, initBootstrap, initRecovery, totpAt } from "@offensor/iam";
 import { buildApp, resetLoginLimiter } from "../src/app.js";
 
 loadDotenv();
@@ -40,7 +40,7 @@ async function resetDb(): Promise<void> {
   await withAdmin((db) =>
     db.query(
       `TRUNCATE users, organizations, platform_admins, platform_sessions,
-               platform_admin_events, platform_bootstrap RESTART IDENTITY CASCADE`,
+               platform_admin_events, platform_bootstrap, platform_recovery RESTART IDENTITY CASCADE`,
     ),
   );
 }
@@ -168,5 +168,97 @@ describe("platform / tenant separation at the API edge", () => {
     expect(assets.status).toBe(401);
     const me = await api("GET", "/me", { token: pToken });
     expect(me.status).toBe(401);
+  });
+
+  it("refuses a TENANT token on platform management routes", async () => {
+    await provisionFounder();
+    const org = await createOrganization({ name: "Acme", slug: "acme" });
+    const tToken = await tenantToken(org.id, "owner@acme.com");
+    expect((await api("GET", "/platform/organizations", { token: tToken })).status).toBe(401);
+    expect((await api("POST", "/platform/organizations", { token: tToken, body: { name: "X", slug: "x-org-1" } })).status).toBe(401);
+    expect((await api("GET", "/platform/modules", { token: tToken })).status).toBe(401);
+  });
+});
+
+describe("organisation + user management over HTTP", () => {
+  it("creates an org and invites its administrator (the founder acceptance path)", async () => {
+    await provisionFounder();
+    const token = await platformToken();
+
+    const created = await api("POST", "/platform/organizations", { token, body: { name: "Meridian Financial", slug: "meridian-ops2" } });
+    expect(created.status).toBe(201);
+    const orgId = created.json.organization.id as string;
+
+    const invited = await api("POST", `/platform/organizations/${orgId}/users`, {
+      token,
+      body: { email: "admin@meridian-ops2.com", displayName: "Meridian Admin", role: "owner", initialPassword: "init-password-123" },
+    });
+    expect(invited.status).toBe(201);
+    expect(invited.json.user.role).toBe("owner");
+
+    // The invited admin can now actually sign in to their org (real credential).
+    const login = await api("POST", "/auth/login", { body: { email: "admin@meridian-ops2.com", password: "init-password-123" } });
+    expect(login.status).toBe(200);
+    expect(login.json.status).toBe("authenticated");
+
+    // The org detail reflects the new member.
+    const detail = await api("GET", `/platform/organizations/${orgId}`, { token });
+    expect(detail.json.organization.users.some((u: any) => u.email === "admin@meridian-ops2.com")).toBe(true);
+
+    // Suspending the org works and is reflected in the list.
+    const susp = await api("POST", `/platform/organizations/${orgId}/status`, { token, body: { status: "suspended" } });
+    expect(susp.json.organization.status).toBe("suspended");
+  });
+
+  it("lists modules and the audit trail reflects management actions", async () => {
+    await provisionFounder();
+    const token = await platformToken();
+    const mods = await api("GET", "/platform/modules", { token });
+    expect(mods.status).toBe(200);
+    expect(mods.json.items.length).toBeGreaterThan(0);
+
+    await api("POST", "/platform/organizations", { token, body: { name: "Audited Co", slug: "audited-co" } });
+    const events = await api("GET", "/platform/events", { token });
+    expect(events.json.items.some((e: any) => e.action === "platform:org.create")).toBe(true);
+  });
+});
+
+describe("MFA over HTTP", () => {
+  it("enrols MFA and then enforces it at login", async () => {
+    await provisionFounder();
+    const token = await platformToken();
+
+    const begin = await api("POST", "/platform/mfa/begin", { token });
+    expect(begin.status).toBe(200);
+    const secret = begin.json.secret as string;
+    expect(begin.json.otpauthUri).toContain("otpauth://totp/");
+
+    const confirm = await api("POST", "/platform/mfa/confirm", { token, body: { code: totpAt(secret) } });
+    expect(confirm.status).toBe(200);
+
+    // Login without a code is told MFA is required (200, not a credential error).
+    const noCode = await api("POST", "/platform/auth/login", { body: { email: FOUNDER.email, password: FOUNDER.password } });
+    expect(noCode.status).toBe(200);
+    expect(noCode.json.status).toBe("mfa_required");
+
+    // Login with the correct code authenticates.
+    const withCode = await api("POST", "/platform/auth/login", { body: { email: FOUNDER.email, password: FOUNDER.password, mfaCode: totpAt(secret) } });
+    expect(withCode.status).toBe(200);
+    expect(withCode.json.status).toBe("authenticated");
+  });
+});
+
+describe("account recovery over HTTP", () => {
+  it("consumes a CLI-issued token to reset the password", async () => {
+    await provisionFounder();
+    const { token: recoveryToken } = await initRecovery(FOUNDER.email);
+    const res = await api("POST", "/platform/recovery/consume", { body: { token: recoveryToken, newPassword: "a-fresh-strong-password" } });
+    expect(res.status).toBe(200);
+
+    const login = await api("POST", "/platform/auth/login", { body: { email: FOUNDER.email, password: "a-fresh-strong-password" } });
+    expect(login.json.status).toBe("authenticated");
+
+    const reuse = await api("POST", "/platform/recovery/consume", { body: { token: recoveryToken, newPassword: "another-strong-password" } });
+    expect(reuse.status).toBe(401);
   });
 });
