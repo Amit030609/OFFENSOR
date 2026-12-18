@@ -31,6 +31,10 @@ import { Dashboard as DarkwatchDashboard } from "./screens/darkwatch/Dashboard.j
 import { Monitoring as DarkwatchMonitoring } from "./screens/darkwatch/Monitoring.js";
 import { Intelligence as DarkwatchIntelligence } from "./screens/darkwatch/Intelligence.js";
 import { Cases as DarkwatchCases } from "./screens/darkwatch/Cases.js";
+import { ExposureOverview } from "./screens/exposure/Overview.js";
+import { ExposureScopes } from "./screens/exposure/Scopes.js";
+import { ExposureSurface } from "./screens/exposure/Surface.js";
+import { Exposures } from "./screens/exposure/Exposures.js";
 import { Overview as CommandOverview } from "./screens/command/Overview.js";
 import { Findings as CommandFindings } from "./screens/command/Findings.js";
 import { Risk as CommandRisk } from "./screens/command/Risk.js";
@@ -77,6 +81,10 @@ const ROUTES: Route[] = [
   { path: "/darkwatch/monitoring", render: () => <DarkwatchMonitoring /> },
   { path: "/darkwatch/intel", render: () => <DarkwatchIntelligence /> },
   { path: "/darkwatch/cases", render: () => <DarkwatchCases /> },
+  { path: "/exposure", render: () => <ExposureOverview /> },
+  { path: "/exposure/scopes", render: () => <ExposureScopes /> },
+  { path: "/exposure/surface", render: () => <ExposureSurface /> },
+  { path: "/exposure/exposures", render: () => <Exposures /> },
   { path: "/governance/inventory", render: () => <GovernanceInventory /> },
   { path: "/governance/retention", render: () => <GovernanceRetention /> },
   { path: "/governance/erasure", render: () => <GovernanceErasure /> },

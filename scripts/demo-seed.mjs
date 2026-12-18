@@ -35,6 +35,11 @@ const { createMonitor, connectProvider, runCollection, listIntel, openCase, reco
 const { connectConnector: connectIntegration, provisionCredentials: provisionIntegration, runIngestJob } = await import(d("packages/integrations/dist/index.js"));
 const { generateBrief, configureModelProvider, provisionModelCredentials } = await import(d("packages/intel-ai/dist/index.js"));
 const { syncNotifications, createRemediation, updateRemediationStatus } = await import(d("packages/command/dist/index.js"));
+const {
+  createScope: createExposureScope, verifyScope: verifyExposureScope,
+  connectSource: connectExposureSource, runDiscovery: runExposureDiscovery,
+  prioritiseExposures, listExposures, validateExposure, mobiliseExposure,
+} = await import(d("packages/exposure/dist/index.js"));
 const { setRetentionPolicy } = await import(d("packages/governance/dist/index.js"));
 const { generateReport, reportDef } = await import(d("packages/reporting/dist/index.js"));
 const { listAssets } = await import(d("packages/assets/dist/index.js"));
@@ -494,6 +499,30 @@ async function main() {
   // honest boundary (connected, not yet live — findings stay deterministic).
   await configureModelProvider(pctx, "anthropic");
   console.log("[seed]   model provider 'anthropic' → awaiting credentials (optional re-narration only)");
+
+  // ---- Exposure (CTEM + EASM): verified scope → discovery → lifecycle -------
+  console.log("[seed] authorising an EASM scope + running simulated discovery…");
+  await connectExposureSource(pctx, "simulated_demo");
+  const expScope = await verifyExposureScope(
+    pctx,
+    (await createExposureScope(pctx, {
+      scopeType: "domain", value: "meridian-demo.example",
+      verificationMethod: "manual_attestation", label: "Meridian primary domain (demo)",
+    })).id,
+    { attestation: true },
+  );
+  const disc = await runExposureDiscovery(pctx, { scopeId: expScope.id });
+  console.log(`[seed]   discovery → ${disc.assetsDiscovered} assets, ${disc.exposuresFound} exposures (simulated)`);
+  const { rescored } = await prioritiseExposures(pctx);
+  console.log(`[seed]   prioritised ${rescored} exposures with explainable scores`);
+  // Drive one exposure through validate → mobilise so the lifecycle + linked
+  // remediation item are visible in the demo.
+  const openExp = (await listExposures(pctx, { limit: 1 }))[0];
+  if (openExp) {
+    await validateExposure(pctx, openExp.id, "validated_true", "Confirmed reachable (demo).");
+    const mob = await mobiliseExposure(pctx, openExp.id);
+    console.log(`[seed]   exposure ${openExp.id} → validated+mobilised, remediation ${mob.remediationItemId}`);
+  }
 
   // ---- Command Centre: reconcile alerts + track a remediation --------------
   console.log("[seed] reconciling Command Centre alerts + opening a remediation item…");

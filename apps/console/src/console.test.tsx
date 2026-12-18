@@ -75,6 +75,17 @@ describe("session persistence", () => {
   });
 });
 
+describe("exposure (CTEM) nav (M10.5)", () => {
+  it("Exposure is part of the base portfolio with its four workflow screens", () => {
+    const p = PRODUCTS.find((x) => x.key === "exposure");
+    expect(p).toBeTruthy();
+    expect(p!.to).toBe("#/exposure");
+    expect(p!.nav.map((n) => n.to)).toEqual([
+      "#/exposure", "#/exposure/scopes", "#/exposure/surface", "#/exposure/exposures",
+    ]);
+  });
+});
+
 describe("administration nav gating (M8.5)", () => {
   it("Administration is a separate, opt-in product — never part of the base portfolio", () => {
     expect(PRODUCTS.some((p) => p.key === "admin")).toBe(false);
