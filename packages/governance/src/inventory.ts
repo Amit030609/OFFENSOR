@@ -125,6 +125,9 @@ export const DATA_CATEGORIES: DataCategory[] = [
 
   // --- governance (this milestone) ---
   { table: "retention_policies", orgColumn: "org_id", label: "Retention policies", product: "governance", classification: "internal", pii: false, appendOnly: false, description: "Per-tenant retention configuration." },
+
+  // --- reporting ---
+  { table: "report_runs", orgColumn: "org_id", label: "Report runs", product: "reporting", classification: "internal", pii: false, appendOnly: true, description: "Append-only provenance ledger of generated reports (key, format, row count, integrity hash)." },
 ];
 
 /** Tables cleared + verified during a tenant erasure (every org_id table). */
