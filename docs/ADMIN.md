@@ -73,5 +73,17 @@ returns `400`.
   `findUserByEmail`).
 - Permissions: [`packages/iam/src/rbac.ts`](../packages/iam/src/rbac.ts).
 - API routes: [`services/api/src/app.ts`](../services/api/src/app.ts).
+- Console screen: [`apps/console/src/screens/admin/Administration.tsx`](../apps/console/src/screens/admin/Administration.tsx);
+  nav gate (`ADMIN_PRODUCT`) in [`apps/console/src/components/Shell.tsx`](../apps/console/src/components/Shell.tsx).
 - Tests: [`packages/iam/test/admin.test.ts`](../packages/iam/test/admin.test.ts),
-  [`services/api/test/admin-api.test.ts`](../services/api/test/admin-api.test.ts).
+  [`services/api/test/admin-api.test.ts`](../services/api/test/admin-api.test.ts),
+  console gating in [`apps/console/src/console.test.tsx`](../apps/console/src/console.test.tsx);
+  live browser verification [`scripts/verify-admin-console.cjs`](../scripts/verify-admin-console.cjs).
+
+## Console
+
+Administration appears in the product switcher **only for owners and admins**;
+other roles neither see the entry nor can reach the data (navigating directly to
+`#/admin` shows a Restricted panel). The screen reads the live `/admin/*` API —
+no mock data — with honest loading, empty and error states, and surfaces the
+last-owner guard by disabling the final owner's role-change and remove controls.

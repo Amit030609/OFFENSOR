@@ -118,6 +118,14 @@ export const PRODUCTS: ProductDef[] = [
   },
 ];
 
+/** Organisation administration (M8.5). Shown in the switcher only to owners and
+ *  admins; the route itself is independently guarded in the screen and on the
+ *  server, so this is a convenience gate, not the security boundary. */
+export const ADMIN_PRODUCT: ProductDef = {
+  key: "admin", label: "Administration", to: "#/admin", available: true,
+  nav: [{ to: "#/admin", label: "Organisation & members", icon: "⬡" }],
+};
+
 function pathOf(hash: string): string {
   return (hash || "#/").replace(/^#/, "") || "/";
 }
@@ -125,7 +133,7 @@ function productForHash(hash: string): ProductDef {
   const p = pathOf(hash);
   if (p === "/" || p === "") return PRODUCTS[0]!;
   const seg = p.split("/").filter(Boolean)[0];
-  return PRODUCTS.find((x) => x.key === seg) ?? PRODUCTS[0]!;
+  return [...PRODUCTS, ADMIN_PRODUCT].find((x) => x.key === seg) ?? PRODUCTS[0]!;
 }
 function isActive(to: string, hash: string): boolean {
   return pathOf(hash) === to.replace(/^#/, "");
@@ -136,6 +144,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const hash = useHashRoute();
   const current = productForHash(hash);
   const initials = (session?.userId ?? "u").replace(/^usr_/, "").slice(0, 2).toUpperCase();
+  const canAdmin = session?.role === "owner" || session?.role === "admin";
+  const products = canAdmin ? [...PRODUCTS, ADMIN_PRODUCT] : PRODUCTS;
 
   return (
     <div className="cx-app">
@@ -146,7 +156,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <span>Offensor</span>
         </a>
         <nav className="cx-switch" aria-label="Products">
-          {PRODUCTS.map((p) => (
+          {products.map((p) => (
             <a
               key={p.key}
               className={`cx-switch__item ${current.key === p.key ? "is-active" : ""}`}

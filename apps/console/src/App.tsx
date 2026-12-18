@@ -41,6 +41,7 @@ import { Inventory as GovernanceInventory } from "./screens/governance/Inventory
 import { Retention as GovernanceRetention } from "./screens/governance/Retention.js";
 import { Erasure as GovernanceErasure } from "./screens/governance/Erasure.js";
 import { Reports as ReportingReports } from "./screens/reporting/Reports.js";
+import { Administration } from "./screens/admin/Administration.js";
 
 const ROUTES: Route[] = [
   { path: "/", render: () => <CommandOverview /> },
@@ -80,6 +81,7 @@ const ROUTES: Route[] = [
   { path: "/governance/retention", render: () => <GovernanceRetention /> },
   { path: "/governance/erasure", render: () => <GovernanceErasure /> },
   { path: "/reporting", render: () => <ReportingReports /> },
+  { path: "/admin", render: () => <Administration /> },
 ];
 
 function SoonProduct({ which }: { which: string }) {
