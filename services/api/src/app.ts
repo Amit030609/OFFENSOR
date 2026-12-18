@@ -263,6 +263,49 @@ import {
   type RemediationStatus,
 } from "@offensor/command";
 import {
+  // Scopes (authorisation gate) — aliased: the engine package also exports
+  // createScope/revokeScope/listScopes for assessment scopes.
+  createScope as createExposureScope,
+  verifyScope as verifyExposureScope,
+  revokeScope as revokeExposureScope,
+  listScopes as listExposureScopes,
+  // Sources
+  listSources,
+  connectSource,
+  disconnectSource,
+  // Surface
+  listSurfaceAssets,
+  getSurfaceAsset,
+  childrenOf,
+  updateSurfaceAsset,
+  // Exposures
+  listExposures,
+  getExposure,
+  listExposureEvents,
+  addExposureNote,
+  // Discovery + lifecycle + prioritisation + overview
+  runDiscovery,
+  prioritiseExposures,
+  explainExposure,
+  PRIORITISATION_METHOD,
+  validateExposure,
+  mobiliseExposure,
+  verifyRemediation,
+  exposureOverview,
+  SCOPE_TYPES,
+  VERIFICATION_METHODS,
+  SURFACE_ASSET_KINDS,
+  LIFECYCLE_STATES,
+  SEVERITIES as EXPOSURE_SEVERITIES,
+  type ScopeType as ExposureScopeType,
+  type VerificationMethod as ExposureVerificationMethod,
+  type SurfaceAssetKind,
+  type SurfaceAssetState,
+  type LifecycleState as ExposureLifecycleState,
+  type Severity as ExposureSeverity,
+  type ValidationStatus as ExposureValidationStatus,
+} from "@offensor/exposure";
+import {
   DATA_CATEGORIES,
   inventorySummary,
   retentionCatalogue,
@@ -467,6 +510,10 @@ function darkwatchResource(orgId: OrgId) {
 
 function commandResource(orgId: OrgId) {
   return { type: "command" as const, attributes: { orgId } };
+}
+
+function exposureResource(orgId: OrgId) {
+  return { type: "exposure" as const, attributes: { orgId } };
 }
 
 function integrationsResource(orgId: OrgId) {
@@ -3392,6 +3439,351 @@ export function buildRouter(services: AppServices): Router {
         },
       );
       return json(200, { item });
+    }),
+  });
+
+  // --- Exposure / CTEM + EASM ------------------------------------------------
+  // Continuous Threat Exposure Management and External Attack Surface
+  // Management. The domain layer enforces the hard safety invariants: discovery
+  // is REFUSED without a VERIFIED scope authorisation (no scanning third-party
+  // infrastructure), token verification is never faked, real discovery sources
+  // never report "connected" without credentials, and demonstration data is
+  // flagged simulated. Those invariants are covered by the exposure package's
+  // own tests; here we add authn, RBAC/ABAC and tenant-scoped audit on top.
+
+  router.add({
+    method: "GET",
+    pattern: "/exposure/overview",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", exposureResource(ctx.auth.orgId));
+      const overview = await exposureOverview(ctx.auth.tenant);
+      return json(200, { overview });
+    }),
+  });
+
+  // Scopes — the authorisation gate --------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/exposure/scopes",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", exposureResource(ctx.auth.orgId));
+      const scopes = await listExposureScopes(ctx.auth.tenant);
+      return json(200, { scopes });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/exposure/scopes",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", exposureResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const scopeType = reqStr(b, "scopeType");
+      if (!SCOPE_TYPES.includes(scopeType as ExposureScopeType)) {
+        return json(400, { error: `scopeType must be one of: ${SCOPE_TYPES.join(", ")}` });
+      }
+      const method = typeof b.verificationMethod === "string" ? b.verificationMethod : undefined;
+      if (method && !VERIFICATION_METHODS.includes(method as ExposureVerificationMethod)) {
+        return json(400, { error: `verificationMethod must be one of: ${VERIFICATION_METHODS.join(", ")}` });
+      }
+      const scope = await createExposureScope(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          scopeType: scopeType as ExposureScopeType,
+          value: reqStr(b, "value"),
+          ...(typeof b.label === "string" ? { label: b.label } : {}),
+          ...(method ? { verificationMethod: method as ExposureVerificationMethod } : {}),
+          ...(typeof b.note === "string" ? { note: b.note } : {}),
+          ...(typeof b.simulated === "boolean" ? { simulated: b.simulated } : {}),
+        },
+      );
+      return json(201, { scope });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/exposure/scopes/:id/verify",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      // Recording a scope authorisation is a high-trust governance action.
+      authorize(ctx.auth.subject, "manage", exposureResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const scope = await verifyExposureScope(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        { ...(typeof b.attestation === "boolean" ? { attestation: b.attestation } : {}) },
+      );
+      return json(200, { scope });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/exposure/scopes/:id/revoke",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", exposureResource(ctx.auth.orgId));
+      const scope = await revokeExposureScope(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+      );
+      return json(200, { scope });
+    }),
+  });
+
+  // Discovery sources -----------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/exposure/sources",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", exposureResource(ctx.auth.orgId));
+      const sources = await listSources(ctx.auth.tenant);
+      return json(200, { sources });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/exposure/sources/:key/connect",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", exposureResource(ctx.auth.orgId));
+      const source = await connectSource(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.key!,
+      );
+      return json(200, { source });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/exposure/sources/:key/disconnect",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", exposureResource(ctx.auth.orgId));
+      const source = await disconnectSource(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.key!,
+      );
+      return json(200, { source });
+    }),
+  });
+
+  // Discovery run — enforces the verified-scope gate in the domain layer -
+  router.add({
+    method: "POST",
+    pattern: "/exposure/discovery/run",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "run", exposureResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const summary = await runDiscovery(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        {
+          scopeId: reqStr(b, "scopeId"),
+          ...(typeof b.sourceKey === "string" ? { sourceKey: b.sourceKey } : {}),
+        },
+      );
+      return json(200, { summary });
+    }),
+  });
+
+  // Surface assets --------------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/exposure/surface",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", exposureResource(ctx.auth.orgId));
+      const q = ctx.query;
+      const filter: { kind?: SurfaceAssetKind; state?: SurfaceAssetState; scopeId?: string; limit?: number } = {};
+      const kind = q.get("kind");
+      if (kind && SURFACE_ASSET_KINDS.includes(kind as SurfaceAssetKind)) filter.kind = kind as SurfaceAssetKind;
+      const state = q.get("state");
+      if (state && ["candidate", "confirmed", "managed", "dismissed"].includes(state)) filter.state = state as SurfaceAssetState;
+      const scopeId = q.get("scopeId");
+      if (scopeId) filter.scopeId = scopeId;
+      const limit = q.get("limit");
+      if (limit && Number.isFinite(Number(limit))) filter.limit = Number(limit);
+      const assets = await listSurfaceAssets(ctx.auth.tenant, filter);
+      return json(200, { assets });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/exposure/surface/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", exposureResource(ctx.auth.orgId));
+      const asset = await getSurfaceAsset(ctx.auth.tenant, ctx.params.id!);
+      const children = await childrenOf(ctx.auth.tenant, ctx.params.id!);
+      return json(200, { asset, children });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/exposure/surface/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", exposureResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const patch: { state?: SurfaceAssetState; managedAssetId?: string | null; label?: string } = {};
+      if (typeof b.state === "string" && ["candidate", "confirmed", "managed", "dismissed"].includes(b.state)) {
+        patch.state = b.state as SurfaceAssetState;
+      }
+      if (b.managedAssetId === null || typeof b.managedAssetId === "string") {
+        patch.managedAssetId = b.managedAssetId as string | null;
+      }
+      if (typeof b.label === "string") patch.label = b.label;
+      const asset = await updateSurfaceAsset(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        patch,
+      );
+      return json(200, { asset });
+    }),
+  });
+
+  // Exposures -------------------------------------------------------------
+  router.add({
+    method: "GET",
+    pattern: "/exposure/exposures",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", exposureResource(ctx.auth.orgId));
+      const q = ctx.query;
+      const filter: {
+        lifecycleState?: ExposureLifecycleState; severity?: ExposureSeverity;
+        surfaceAssetId?: string; limit?: number;
+      } = {};
+      const life = q.get("lifecycleState");
+      if (life && LIFECYCLE_STATES.includes(life as ExposureLifecycleState)) filter.lifecycleState = life as ExposureLifecycleState;
+      const severity = q.get("severity");
+      if (severity && EXPOSURE_SEVERITIES.includes(severity as ExposureSeverity)) filter.severity = severity as ExposureSeverity;
+      const surfaceAssetId = q.get("surfaceAssetId");
+      if (surfaceAssetId) filter.surfaceAssetId = surfaceAssetId;
+      const limit = q.get("limit");
+      if (limit && Number.isFinite(Number(limit))) filter.limit = Number(limit);
+      const exposures = await listExposures(ctx.auth.tenant, filter);
+      return json(200, { exposures });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/exposure/prioritise",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "run", exposureResource(ctx.auth.orgId));
+      const result = await prioritiseExposures({ ...ctx.auth.tenant, principal: ctx.auth.principal });
+      return json(200, { ...result, method: PRIORITISATION_METHOD });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/exposure/exposures/:id",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", exposureResource(ctx.auth.orgId));
+      const exposure = await getExposure(ctx.auth.tenant, ctx.params.id!);
+      const events = await listExposureEvents(ctx.auth.tenant, ctx.params.id!);
+      const explained = await explainExposure(ctx.auth.tenant, ctx.params.id!);
+      return json(200, {
+        exposure, events,
+        ...(explained ? { score: explained.result } : {}),
+      });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/exposure/exposures/:id/events",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", exposureResource(ctx.auth.orgId));
+      const events = await listExposureEvents(ctx.auth.tenant, ctx.params.id!);
+      return json(200, { events });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/exposure/exposures/:id/note",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "create", exposureResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      await addExposureNote(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        reqStr(b, "note"),
+      );
+      return json(201, { ok: true });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/exposure/exposures/:id/validate",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", exposureResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const outcome = reqStr(b, "outcome");
+      if (!["validated_true", "validated_false", "accepted_risk"].includes(outcome)) {
+        return json(400, { error: "outcome must be validated_true, validated_false or accepted_risk" });
+      }
+      const exposure = await validateExposure(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        outcome as ExposureValidationStatus,
+        typeof b.note === "string" ? b.note : undefined,
+      );
+      return json(200, { exposure });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/exposure/exposures/:id/mobilise",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", exposureResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const result = await mobiliseExposure(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        {
+          ...(typeof b.ownerUserId === "string" ? { ownerUserId: b.ownerUserId } : {}),
+          ...(typeof b.dueAt === "string" ? { dueAt: b.dueAt } : {}),
+        },
+      );
+      return json(200, { exposure: result.exposure, remediationItemId: result.remediationItemId });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/exposure/exposures/:id/verify",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", exposureResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const exposure = await verifyRemediation(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        ctx.params.id!,
+        typeof b.note === "string" ? b.note : undefined,
+      );
+      return json(200, { exposure });
     }),
   });
 
