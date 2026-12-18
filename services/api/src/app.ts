@@ -23,6 +23,10 @@ import {
   roleForUserInOrg,
   authorize,
   can,
+  listMembers,
+  updateMemberRole,
+  removeMember,
+  inviteMember,
   type Role,
   type Subject,
 } from "@offensor/iam";
@@ -479,6 +483,10 @@ function governanceResource(orgId: OrgId) {
 
 function reportingResource(orgId: OrgId) {
   return { type: "reporting" as const, attributes: { orgId } };
+}
+
+function membersResource(orgId: OrgId) {
+  return { type: "members" as const, attributes: { orgId } };
 }
 
 /**
@@ -2876,6 +2884,100 @@ export function buildRouter(services: AppServices): Router {
   // governance:manage (admin+); tenant erasure needs governance:erase, which
   // only the owner role holds. Every route is tenant-scoped: a caller can only
   // ever read, configure or erase THEIR OWN organisation.
+
+  // --- Organisation & user administration (M8.5) -------------------------
+  // Member management is tenant-scoped (RLS) and gated to owner/admin via the
+  // members:read / members:manage permissions. Every mutation is audited.
+  router.add({
+    method: "GET",
+    pattern: "/admin/organization",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", membersResource(ctx.auth.orgId));
+      const organization = await getOwnOrganization(ctx.auth.tenant);
+      return json(200, { organization });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/admin/members",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", membersResource(ctx.auth.orgId));
+      const members = await listMembers(ctx.auth.tenant);
+      return json(200, { members });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/admin/members",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", membersResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const member = await inviteMember(ctx.auth.tenant, {
+        email: reqStr(b, "email"),
+        displayName: reqStr(b, "displayName"),
+        role: reqStr(b, "role") as Role,
+        initialPassword: reqStr(b, "initialPassword"),
+      });
+      await appendAudit(ctx.auth.tenant, {
+        actor: ctx.auth.principal,
+        action: "admin.member.invited",
+        resourceType: "member",
+        resourceId: member.id,
+        outcome: "success",
+        metadata: { email: member.email, role: member.role },
+      });
+      return json(201, { member });
+    }),
+  });
+
+  router.add({
+    method: "PATCH",
+    pattern: "/admin/members/:userId/role",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", membersResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const member = await updateMemberRole(
+        ctx.auth.tenant,
+        ctx.params.userId as never,
+        reqStr(b, "role") as Role,
+      );
+      await appendAudit(ctx.auth.tenant, {
+        actor: ctx.auth.principal,
+        action: "admin.member.role_changed",
+        resourceType: "member",
+        resourceId: member.id,
+        outcome: "success",
+        metadata: { role: member.role },
+      });
+      return json(200, { member });
+    }),
+  });
+
+  router.add({
+    method: "DELETE",
+    pattern: "/admin/members/:userId",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", membersResource(ctx.auth.orgId));
+      const userId = ctx.params.userId!;
+      await removeMember(ctx.auth.tenant, userId as never);
+      await appendAudit(ctx.auth.tenant, {
+        actor: ctx.auth.principal,
+        action: "admin.member.removed",
+        resourceType: "member",
+        resourceId: userId,
+        outcome: "success",
+        metadata: {},
+      });
+      return json(200, { ok: true });
+    }),
+  });
 
   router.add({
     method: "GET",

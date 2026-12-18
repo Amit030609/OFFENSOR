@@ -14,6 +14,8 @@ import {
   type OrgId as OrgIdT,
   type TenantContext,
   ConflictError,
+  NotFoundError,
+  ValidationError,
 } from "@offensor/platform-core";
 import { withAdmin, withTenant } from "@offensor/data";
 import { hashPassword } from "./password.js";
@@ -106,6 +108,107 @@ export async function listMembers(ctx: TenantContext): Promise<Member[]> {
        ORDER BY u.email`,
     );
     return rows.map((r) => ({ ...toUser(r), role: r.role as Role }));
+  });
+}
+
+/**
+ * Change a member's role within the current org. Tenant-scoped (RLS). Refuses
+ * to demote the last remaining owner, so an org can never be left ownerless.
+ */
+export async function updateMemberRole(
+  ctx: TenantContext,
+  userId: UserIdT,
+  role: Role,
+): Promise<Member> {
+  if (!isRole(role)) throw new ValidationError(`unknown role: ${role}`, { safeMessage: "unknown role" });
+  return withTenant(ctx, async (db) => {
+    const current = await db.maybeOne<{ role: string }>(
+      `SELECT role FROM org_memberships WHERE user_id = $1`,
+      [userId],
+    );
+    if (!current) throw new NotFoundError("member not found");
+    if (current.role === "owner" && role !== "owner") {
+      const owners = await db.query<{ n: string }>(`SELECT count(*)::text AS n FROM org_memberships WHERE role = 'owner'`);
+      if (Number(owners[0]!.n) <= 1) throw new ConflictError("cannot demote the last remaining owner");
+    }
+    await db.query(`UPDATE org_memberships SET role = $2 WHERE user_id = $1`, [userId, role]);
+    const row = await db.one<UserRow & { role: string }>(
+      `SELECT u.id, u.email, u.display_name, u.status, m.role
+       FROM org_memberships m JOIN users u ON u.id = m.user_id
+       WHERE m.user_id = $1`,
+      [userId],
+    );
+    return { ...toUser(row), role: row.role as Role };
+  });
+}
+
+/**
+ * Remove a member from the current org. Tenant-scoped (RLS) — only affects this
+ * org's membership, never the global user identity. Refuses to remove the last
+ * remaining owner.
+ */
+export async function removeMember(ctx: TenantContext, userId: UserIdT): Promise<void> {
+  await withTenant(ctx, async (db) => {
+    const current = await db.maybeOne<{ role: string }>(
+      `SELECT role FROM org_memberships WHERE user_id = $1`,
+      [userId],
+    );
+    if (!current) throw new NotFoundError("member not found");
+    if (current.role === "owner") {
+      const owners = await db.query<{ n: string }>(`SELECT count(*)::text AS n FROM org_memberships WHERE role = 'owner'`);
+      if (Number(owners[0]!.n) <= 1) throw new ConflictError("cannot remove the last remaining owner");
+    }
+    await db.query(`DELETE FROM org_memberships WHERE user_id = $1`, [userId]);
+  });
+}
+
+export interface InviteMemberInput {
+  email: string;
+  displayName: string;
+  role: Role;
+  /**
+   * Initial password set by the admin. Email-based invitations with a
+   * self-service set-password link are not yet built (no mail delivery
+   * infrastructure); until then an admin provisions an initial password that
+   * the member uses to sign in. Documented as a gap, not hidden.
+   */
+  initialPassword: string;
+}
+
+/**
+ * Provision a member of the current org: find or create the global user
+ * identity, then attach a tenant-scoped membership. Tenant-scoped for the
+ * membership (RLS); the global user upsert is control-plane. Fails if the user
+ * is already a member of this org.
+ */
+export async function inviteMember(ctx: TenantContext, input: InviteMemberInput): Promise<Member> {
+  if (!isRole(input.role)) throw new ValidationError(`unknown role: ${input.role}`, { safeMessage: "unknown role" });
+  const email = input.email.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    throw new ValidationError("invalid email", { safeMessage: "invalid email" });
+  }
+  // Find-or-create the global user (control plane).
+  let user = await findUserByEmail(email);
+  if (!user) {
+    user = await registerUser({ email, displayName: input.displayName, password: input.initialPassword });
+  }
+  // Guard against double membership before the unique constraint fires, for a
+  // clean error.
+  const existing = await roleForUserInOrg(user.id, ctx.orgId);
+  if (existing) throw new ConflictError("user is already a member of this organization");
+  await addMembership(ctx, user.id, input.role);
+  return { ...user, role: input.role };
+}
+
+/** Look up a global user by email (control plane), or null. */
+export async function findUserByEmail(email: string): Promise<User | null> {
+  const normalized = email.trim().toLowerCase();
+  return withAdmin(async (db) => {
+    const row = await db.maybeOne<UserRow>(
+      `SELECT id, email, display_name, status FROM users WHERE email = $1`,
+      [normalized],
+    );
+    return row ? toUser(row) : null;
   });
 }
 
