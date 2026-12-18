@@ -63,3 +63,29 @@ into a single, continuous **exposure-management lifecycle**:
 4. **M10.4** — AI exposure intelligence (grounded).
 5. **M10.5** — Console CTEM/EASM experience + demo seed + browser verification.
 6. **M10.6** — Docs, final acceptance & reporting.
+
+---
+
+## 6. Acceptance (M10 complete)
+
+All six milestones are implemented, tested, browser-verified where applicable,
+merged to `main` via CI-green PRs, and verified on `main`.
+
+| Milestone | PR | Merge commit | Evidence |
+| --- | --- | --- | --- |
+| M10.1 — EASM/exposure foundation | #39 | `4fa9db4` | schema `0021` (5 RLS tables), `@offensor/exposure` domain, 17 tests |
+| M10.2 — Intelligence, prioritisation & lifecycle | #40 | `6b900d6` | explainable scoring + CTEM lifecycle, remediation link (`0022`), 28 exposure tests |
+| M10.3 — API + RBAC + scope enforcement | #41 | merged | `/exposure/*` routes, RBAC/ABAC, 9 API tests |
+| M10.4 — AI exposure intelligence | #42 | merged | grounded, cited, AI-labelled, injection-safe; 34 exposure tests |
+| M10.5 — Console + demo seed + browser verify | #43 | `3fa5290` | 4 console screens, demo seed, browser verification green |
+| M10.6 — Docs & final acceptance | this PR | — | `docs/EXPOSURE.md`, this note, BACKLOG |
+
+Honesty boundaries held throughout: authorisation gate enforced (no discovery
+without a verified scope), no faked verification, real sources never
+"connected", no fabricated exploitability, demonstration data flagged
+`simulated`, no active exploitation.
+
+**Known limitations.** Discovery runs only via the built-in `simulated_demo`
+source; real connectors are catalogued and require licensed credentials. The two
+production-only founder actions (default branch → `main`; Cloudflare DNS) remain
+out of scope.
