@@ -122,7 +122,7 @@ OFFENSOR_USE_TEST_DB=true node packages/data/dist/cli/migrate.js
 applying — a deployment preflight:
 
 ```bash
-node -e "import('@offensor/data').then(m=>{const r=m.verifyMigrationManifest();console.log('gapless:',r.gapless,'count:',r.entries.length);if(!r.gapless)console.log(r.problems)})"
+node -e "import('./packages/data/dist/index.js').then(m=>{const r=m.verifyMigrationManifest();console.log('gapless:',r.gapless,'count:',r.entries.length);if(!r.gapless)console.log(r.problems)})"
 ```
 
 ---
