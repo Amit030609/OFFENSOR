@@ -49,6 +49,18 @@ import {
   confirmMfaEnrolment,
   disableMfa,
   consumeRecovery,
+  createInvitation,
+  acceptInvitation,
+  previewInvitation,
+  listInvitations,
+  revokeInvitation,
+  beginUserMfaEnrolment,
+  confirmUserMfaEnrolment,
+  disableUserMfa,
+  userMfaState,
+  consumeCustomerRecovery,
+  InvitationError,
+  RecoveryError,
   type Role,
   type Subject,
 } from "@offensor/iam";
@@ -368,10 +380,18 @@ const loginLimiter = createSlidingWindowLimiter({ windowMs: 15 * 60 * 1000, max:
 /** Separate, stricter throttle for the platform (super-admin) login surface. */
 const platformLoginLimiter = createSlidingWindowLimiter({ windowMs: 15 * 60 * 1000, max: 8 });
 
+/**
+ * Throttle for anonymous token-redemption surfaces (invitation acceptance,
+ * recovery consumption). Tokens are high-entropy, but a strict cap denies any
+ * practical online brute-force and limits abuse of these unauthenticated POSTs.
+ */
+const tokenRedeemLimiter = createSlidingWindowLimiter({ windowMs: 15 * 60 * 1000, max: 20 });
+
 /** Exposed for tests to clear throttling state between cases. */
 export function resetLoginLimiter(): void {
   loginLimiter.reset();
   platformLoginLimiter.reset();
+  tokenRedeemLimiter.reset();
 }
 
 /** First hop from x-forwarded-for, or null. One-way hashed before storage. */
@@ -774,6 +794,7 @@ export function buildRouter(services: AppServices): Router {
       const email = reqStr(b, "email");
       const password = reqStr(b, "password");
       const orgId = typeof b.orgId === "string" ? (b.orgId as OrgId) : undefined;
+      const mfaCode = typeof b.mfaCode === "string" ? b.mfaCode : undefined;
 
       // Brute-force throttle: count every attempt per (remote-IP hash + email).
       // When no client IP is available (e.g. internal tests) the key is empty
@@ -787,7 +808,22 @@ export function buildRouter(services: AppServices): Router {
         });
       }
 
-      const result = await services.auth.login({ email, password, ...(orgId ? { orgId } : {}) });
+      let result;
+      try {
+        result = await services.auth.login({
+          email,
+          password,
+          ...(orgId ? { orgId } : {}),
+          ...(mfaCode ? { mfaCode } : {}),
+        });
+      } catch (e) {
+        if (e instanceof MfaRequiredError) {
+          // Password accepted; a TOTP code is required. Not a credential failure,
+          // so the counter is not spent and the UI shows a code field.
+          return json(200, { status: "mfa_required" });
+        }
+        throw e;
+      }
       // A completed authentication clears the counter so a legitimate user who
       // mistyped a few times is not progressively penalised after succeeding.
       if (loginKey && result.kind !== "org_selection_required") loginLimiter.reset(loginKey);
@@ -805,6 +841,85 @@ export function buildRouter(services: AppServices): Router {
         orgId: result.orgId,
         role: result.role,
       });
+    },
+  });
+
+  // --- customer account lifecycle (public) --------------------------------
+  // Invitation preview + acceptance and password recovery. All anonymous: the
+  // caller holds a single-use token, never a session. These create or reset only
+  // ordinary tenant identities — they can never grant platform Super Admin.
+
+  // Preview an invitation so the acceptance screen can show who/what it is for.
+  router.add({
+    method: "GET",
+    pattern: "/auth/invitations/:token",
+    handler: async (ctx) => {
+      const token = ctx.params.token ?? "";
+      const preview = await previewInvitation(token);
+      if (!preview) return json(404, { error: { code: "not_found", message: "invitation not found" } });
+      // Never echo the token or any id the invitee should not hold.
+      return json(200, {
+        invitation: {
+          email: preview.email,
+          displayName: preview.displayName,
+          role: preview.role,
+          orgName: preview.orgName,
+          expiresAt: preview.expiresAt,
+          valid: preview.valid,
+          ...(preview.reason ? { reason: preview.reason } : {}),
+        },
+      });
+    },
+  });
+
+  // Accept an invitation: the invitee sets their own password and is activated.
+  router.add({
+    method: "POST",
+    pattern: "/auth/invitations/accept",
+    handler: async (ctx) => {
+      const ipHash = remoteHashFrom(ctx.headers) ?? "";
+      if (!tokenRedeemLimiter.hit(ipHash ? `accept:${ipHash}` : "")) {
+        return json(429, { error: { code: "rate_limited", message: "too many attempts; please try again later" } });
+      }
+      const b = asRecord(ctx.body);
+      try {
+        const accepted = await acceptInvitation({
+          token: reqStr(b, "token"),
+          password: reqStr(b, "password"),
+          ...(typeof b.displayName === "string" ? { displayName: b.displayName } : {}),
+        });
+        return json(201, { status: "accepted", email: accepted.email });
+      } catch (e) {
+        if (e instanceof InvitationError) {
+          return json(e.status, { error: { code: "invitation_failed", message: e.message } });
+        }
+        throw e;
+      }
+    },
+  });
+
+  // Consume a recovery token to set a new password (token minted by operator CLI;
+  // no customer mail service is configured yet).
+  router.add({
+    method: "POST",
+    pattern: "/auth/recover/consume",
+    handler: async (ctx) => {
+      const ipHash = remoteHashFrom(ctx.headers) ?? "";
+      if (!tokenRedeemLimiter.hit(ipHash ? `recover:${ipHash}` : "")) {
+        return json(429, { error: { code: "rate_limited", message: "too many attempts; please try again later" } });
+      }
+      const b = asRecord(ctx.body);
+      try {
+        const result = await consumeCustomerRecovery(reqStr(b, "token"), reqStr(b, "newPassword"));
+        // Revoke any live sessions for the account whose password just changed.
+        await services.sessions.revokeAllForUser(result.userId);
+        return json(200, { status: "reset" });
+      } catch (e) {
+        if (e instanceof RecoveryError) {
+          return json(e.status, { error: { code: "recovery_failed", message: e.message } });
+        }
+        throw e;
+      }
     },
   });
 
@@ -1112,6 +1227,51 @@ export function buildRouter(services: AppServices): Router {
         role: ctx.auth.role,
       }),
     ),
+  });
+
+  // --- self-service MFA (the signed-in customer's own second factor) ------
+  // Scoped to ctx.auth.userId: a user can only ever enrol/confirm/disable their
+  // OWN authenticator. No RBAC role is required (it is personal security), and
+  // it touches only user_mfa for that user.
+  router.add({
+    method: "GET",
+    pattern: "/auth/mfa",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      const state = await userMfaState(ctx.auth.userId);
+      return json(200, { mfa: state });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/auth/mfa/begin",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      const enrolment = await beginUserMfaEnrolment(ctx.auth.userId);
+      return json(200, { enrolment });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/auth/mfa/confirm",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      const b = asRecord(ctx.body);
+      await confirmUserMfaEnrolment(ctx.auth.userId, reqStr(b, "code"));
+      return json(200, { mfa: { enabled: true, pending: false } });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/auth/mfa/disable",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      await disableUserMfa(ctx.auth.userId);
+      return json(200, { mfa: { enabled: false, pending: false } });
+    }),
   });
 
   // --- assets -------------------------------------------------------------
@@ -3331,6 +3491,78 @@ export function buildRouter(services: AppServices): Router {
         metadata: {},
       });
       return json(200, { ok: true });
+    }),
+  });
+
+  // --- organisation invitations (admin, tenant-scoped) -------------------
+  // An org admin/owner invites a prospective member; acceptance (public, above)
+  // lets the invitee set their own password. orgId is bound to the caller's
+  // tenant, so an admin can only ever invite into — and list/revoke within —
+  // their OWN organisation. The acceptance token is returned once for the admin
+  // to deliver (email delivery arrives with the mail service; until then the
+  // admin shares the acceptance link out of band).
+  router.add({
+    method: "GET",
+    pattern: "/admin/invitations",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", membersResource(ctx.auth.orgId));
+      const invitations = await listInvitations(ctx.auth.orgId);
+      return json(200, { invitations });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/admin/invitations",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", membersResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      try {
+        const { invitation, token } = await createInvitation(ctx.auth.orgId, {
+          email: reqStr(b, "email"),
+          displayName: reqStr(b, "displayName"),
+          role: reqStr(b, "role") as Role,
+          invitedByLabel: ctx.auth.userId,
+        });
+        await appendAudit(ctx.auth.tenant, {
+          actor: ctx.auth.principal,
+          action: "admin.invitation.created",
+          resourceType: "invitation",
+          resourceId: invitation.id,
+          outcome: "success",
+          metadata: { email: invitation.email, role: invitation.role },
+        });
+        // The token is returned to the inviting admin only (over their
+        // authenticated channel), never logged. acceptPath is relative; the
+        // console builds the full link.
+        return json(201, { invitation, token, acceptPath: `#/accept?token=${token}` });
+      } catch (e) {
+        if (e instanceof InvitationError) {
+          return json(e.status, { error: { code: "invitation_failed", message: e.message } });
+        }
+        throw e;
+      }
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/admin/invitations/:id/revoke",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", membersResource(ctx.auth.orgId));
+      const invitation = await revokeInvitation(ctx.auth.orgId, ctx.params.id!);
+      await appendAudit(ctx.auth.tenant, {
+        actor: ctx.auth.principal,
+        action: "admin.invitation.revoked",
+        resourceType: "invitation",
+        resourceId: invitation.id,
+        outcome: "success",
+        metadata: { email: invitation.email },
+      });
+      return json(200, { invitation });
     }),
   });
 

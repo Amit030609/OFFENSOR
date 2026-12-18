@@ -17,3 +17,4 @@ export * from "./auth.js";
 export * from "./platform.js";
 export * from "./platform-mfa.js";
 export * from "./platform-admin.js";
+export * from "./customer-lifecycle.js";

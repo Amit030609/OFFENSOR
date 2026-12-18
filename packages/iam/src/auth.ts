@@ -19,6 +19,8 @@ import { withAdmin } from "@offensor/data";
 import { verifyPassword } from "./password.js";
 import { membershipsForUser } from "./users.js";
 import { SessionService } from "./sessions.js";
+import { checkLoginMfa } from "./customer-lifecycle.js";
+import { MfaRequiredError } from "./platform.js";
 import type { Role } from "./rbac.js";
 
 // A precomputed scrypt hash of a random throwaway password, used to spend
@@ -32,6 +34,8 @@ export interface LoginInput {
   password: string;
   /** Required when the user belongs to more than one org. */
   orgId?: OrgIdT;
+  /** TOTP code, required when the user has MFA enabled. */
+  mfaCode?: string;
 }
 
 export interface LoginSuccess {
@@ -83,6 +87,14 @@ export class AuthService {
     }
 
     const userId = row.id as UserIdT;
+
+    // Second factor: enforced after the password is accepted and before any
+    // session is issued. A uniform InvalidCredentialsError on a bad code avoids
+    // confirming the password was correct to an attacker who lacks the device.
+    const mfa = await checkLoginMfa(userId, input.mfaCode);
+    if (mfa === "required") throw new MfaRequiredError();
+    if (mfa === "invalid") throw new InvalidCredentialsError();
+
     const memberships = await membershipsForUser(userId);
     if (memberships.length === 0) {
       // Authenticated but has no tenant to act in.
