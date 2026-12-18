@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
-import { closeAllPools, withTenant } from "@offensor/data";
+import { closeAllPools, withTenant, getPool } from "@offensor/data";
 import { queryAudit } from "@offensor/audit";
 import {
   REPORTS,
@@ -108,13 +108,45 @@ describe("generateReport — persistence, provenance, audit", () => {
     expect(b.content.startsWith("<!DOCTYPE html>")).toBe(true);
   });
 
-  it("the run ledger is append-only (UPDATE/DELETE blocked)", async () => {
+  it("the run ledger is append-only — first line of defence: the app role has no UPDATE/DELETE grant", async () => {
     const org = await makeOrg("Acme", "acme");
     const def = reportDef("asset_inventory")!;
     await generateReport(ctx(org.id), { def, rows: [], format: "csv", actor: principal() });
     await expect(
       withTenant(tenant(org.id), (db) => db.query("UPDATE report_runs SET row_count = 999")),
-    ).rejects.toThrow(/append-only/);
+    ).rejects.toThrow(/permission denied/i);
+    await expect(
+      withTenant(tenant(org.id), (db) => db.query("DELETE FROM report_runs")),
+    ).rejects.toThrow(/permission denied/i);
+  });
+
+  it("the run ledger is append-only — second line of defence: the immutability trigger blocks the privileged owner too", async () => {
+    const org = await makeOrg("Beta", "beta");
+    const def = reportDef("asset_inventory")!;
+    await generateReport(ctx(org.id), { def, rows: [], format: "csv", actor: principal() });
+    // The owner is itself subject to FORCE RLS on report_runs, so we set the
+    // tenant GUC to make the row visible for the UPDATE/DELETE to match it and
+    // trip the trigger — proving the trigger, not RLS, is what blocks mutation.
+    const client = await getPool("owner").connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.current_org', $1, true)", [org.id]);
+      await expect(
+        client.query("UPDATE report_runs SET row_count = 999"),
+      ).rejects.toThrow(/append-only/i);
+      await client.query("ROLLBACK");
+
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.current_org', $1, true)", [org.id]);
+      await expect(
+        client.query("DELETE FROM report_runs"),
+      ).rejects.toThrow(/append-only/i);
+      await client.query("ROLLBACK");
+    } finally {
+      client.release();
+    }
+    // The run is still intact.
+    expect(await listReportRuns(tenant(org.id))).toHaveLength(1);
   });
 
   it("isolates run history between tenants", async () => {
