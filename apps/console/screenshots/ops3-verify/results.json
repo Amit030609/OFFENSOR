@@ -1,0 +1,112 @@
+[
+  {
+    "name": "owner can sign in",
+    "pass": true,
+    "detail": "http://127.0.0.1:4174/#/"
+  },
+  {
+    "name": "owner creates an activation link",
+    "pass": true,
+    "detail": "http://127.0.0.1:4174/#/accept?token=VrFq_-zOP__ghxOpPpFlcS6pDVkydfrJiPwFYIbc-Sk"
+  },
+  {
+    "name": "pending invitation appears in the admin list",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "owner journey free of unexpected errors",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "activation page previews the invitation (org + role)",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "invitee is signed in and sent to onboarding",
+    "pass": true,
+    "detail": "http://127.0.0.1:4174/#/welcome"
+  },
+  {
+    "name": "guided onboarding renders for the new customer",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "MFA enrolment reveals a setup secret",
+    "pass": true,
+    "detail": "XNEXJUOJYYBSSSY3BWNQK2XIF4IM367P"
+  },
+  {
+    "name": "MFA is enabled after confirming a valid code",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "customer token is rejected by the Super Admin control plane",
+    "pass": true,
+    "detail": "HTTP 401"
+  },
+  {
+    "name": "sign-in now challenges for an MFA code",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "invitee signs in with a valid MFA code",
+    "pass": true,
+    "detail": "http://127.0.0.1:4174/#/"
+  },
+  {
+    "name": "an invalid session is bounced to sign-in with an expiry notice",
+    "pass": true,
+    "detail": "http://127.0.0.1:4174/#/login"
+  },
+  {
+    "name": "invitee journey free of unexpected errors",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "recovery resets the password",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "after recovery, sign-in succeeds with the new password and MFA is cleared",
+    "pass": true,
+    "detail": "http://127.0.0.1:4174/#/"
+  },
+  {
+    "name": "recovery journey free of unexpected errors",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "mobile: sign-in form fits the viewport width",
+    "pass": true,
+    "detail": "w=326"
+  },
+  {
+    "name": "mobile: activate + recover links are present on sign-in",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "mobile: owner can sign in",
+    "pass": true,
+    "detail": "http://127.0.0.1:4174/#/"
+  },
+  {
+    "name": "mobile: onboarding renders responsively",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "mobile: journey free of unexpected errors",
+    "pass": true,
+    "detail": ""
+  }
+]

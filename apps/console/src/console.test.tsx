@@ -11,6 +11,8 @@ import {
   type PlatformSession,
 } from "./platform/platformClient.js";
 import { PlatformModules } from "./platform/screens/Modules.js";
+import { hashPath, matchFirst, type Route } from "./router.js";
+import { ROUTES, PUBLIC_PATHS } from "./App.js";
 
 describe("format helpers", () => {
   it("shortId strips the prefix and truncates", () => {
@@ -157,5 +159,48 @@ describe("platform (Super Admin) console", () => {
     const html = renderToStaticMarkup(<PlatformModules />);
     expect(html).toContain("Product modules");
     expect(html).toContain("entitlement");
+  });
+});
+
+describe("hash router helpers (OPS-3 customer auth routing)", () => {
+  it("hashPath strips the query string so #/accept?token=… matches the /accept route", () => {
+    expect(hashPath("#/accept?token=abc123")).toBe("/accept");
+    expect(hashPath("#/recover?token=xyz&foo=bar")).toBe("/recover");
+    expect(hashPath("#/admin")).toBe("/admin");
+    expect(hashPath("")).toBe("/");
+    expect(hashPath("#")).toBe("/");
+  });
+});
+
+describe("customer auth lifecycle routing (OPS-3)", () => {
+  it("login, invitation acceptance and recovery are the only public (unauthenticated) paths", () => {
+    // A customer must be able to reach exactly these without a session; every
+    // other route sits behind the auth gate.
+    expect([...PUBLIC_PATHS].sort()).toEqual(["/accept", "/login", "/recover"]);
+  });
+
+  it("does NOT expose any platform (Super Admin) path as a public customer route", () => {
+    // Customer auth must stay wholly separate from the Super Admin control plane.
+    for (const p of PUBLIC_PATHS) {
+      expect(p.startsWith("/platform")).toBe(false);
+    }
+  });
+
+  it("the onboarding and self-service account screens are real, matchable routes", () => {
+    const paths = ROUTES.map((r: Route) => r.path);
+    expect(paths).toContain("/welcome");
+    expect(paths).toContain("/account/security");
+    // These are authed routes, so they must NOT be in the public set.
+    expect(PUBLIC_PATHS.has("/welcome")).toBe(false);
+    expect(PUBLIC_PATHS.has("/account/security")).toBe(false);
+  });
+
+  it("matchFirst resolves the onboarding and account routes from their hashes", () => {
+    expect(matchFirst(ROUTES, "#/welcome")).toBeTruthy();
+    expect(matchFirst(ROUTES, "#/account/security")).toBeTruthy();
+    // A query string is stripped before matching by the App, which calls
+    // matchFirst with the raw hash only for already-pathed routes; the public
+    // screens are handled ahead of matchFirst.
+    expect(matchFirst(ROUTES, "#/does-not-exist")).toBeNull();
   });
 });

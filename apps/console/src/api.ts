@@ -586,6 +586,15 @@ async function request<T>(method: string, path: string, opts: { body?: unknown; 
   const json = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const err = (json as { error?: { code?: string; message?: string } } | null)?.error;
+    // Session expiry: an authenticated call (token sent) that comes back 401 —
+    // other than the login endpoint itself — means the session is no longer
+    // valid (expired or revoked). Signal the app so it can clear state and send
+    // the user to a graceful "session expired" sign-in, rather than each screen
+    // surfacing a raw 401. The login route is excluded so a bad-credentials 401
+    // still shows inline on the sign-in form.
+    if (res.status === 401 && token && path !== "/auth/login" && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("offensor:session-expired"));
+    }
     throw new ApiError(res.status, err?.code ?? "error", err?.message ?? `request failed (${res.status})`);
   }
   return json as T;
@@ -646,7 +655,33 @@ export interface GeneratedReport {
 
 export type LoginResult =
   | { kind: "authenticated"; session: Session }
-  | { kind: "org_selection_required"; userId: string; options: OrgOption[] };
+  | { kind: "org_selection_required"; userId: string; options: OrgOption[] }
+  | { kind: "mfa_required" };
+
+// ---- Customer account lifecycle (OPS-3) -----------------------------------
+export interface InvitationPreview {
+  email: string;
+  displayName: string;
+  role: Role;
+  orgName: string;
+  expiresAt: string;
+  valid: boolean;
+  reason?: string;
+}
+export interface InvitationView {
+  id: string;
+  orgId: string;
+  email: string;
+  displayName: string;
+  role: Role;
+  status: "pending" | "accepted" | "revoked" | "expired";
+  invitedByLabel: string | null;
+  expiresAt: string;
+  acceptedAt: string | null;
+  createdAt: string;
+}
+export interface MfaState { enabled: boolean; pending: boolean }
+export interface MfaEnrolment { secret: string; otpauthUri: string }
 
 // ---- Exposure / CTEM + EASM (M10) -----------------------------------------
 export type ExposureScopeType = "domain" | "ip_range" | "asn" | "cloud_account";
@@ -725,13 +760,38 @@ export interface ExposureIntelligence {
 
 export const api = {
   // auth
-  async login(email: string, password: string, orgId?: string): Promise<LoginResult> {
-    const r = await request<Record<string, unknown>>("POST", "/auth/login", { body: orgId ? { email, password, orgId } : { email, password } });
+  async login(email: string, password: string, orgId?: string, mfaCode?: string): Promise<LoginResult> {
+    const body: Record<string, unknown> = { email, password };
+    if (orgId) body.orgId = orgId;
+    if (mfaCode) body.mfaCode = mfaCode;
+    const r = await request<Record<string, unknown>>("POST", "/auth/login", { body });
+    if (r.status === "mfa_required") return { kind: "mfa_required" };
     if (r.status === "org_selection_required") return { kind: "org_selection_required", userId: String(r.userId), options: (r.options as OrgOption[]) ?? [] };
     return { kind: "authenticated", session: { token: String(r.token), userId: String(r.userId), orgId: String(r.orgId), role: r.role as Role } };
   },
   logout: () => request<{ ok: boolean }>("POST", "/auth/logout"),
   me: () => request<{ userId: string; orgId: string; role: Role }>("GET", "/me"),
+
+  // customer account lifecycle (public token redemption)
+  previewInvitation: (token: string) =>
+    request<{ invitation: InvitationPreview }>("GET", `/auth/invitations/${encodeURIComponent(token)}`),
+  acceptInvitation: (body: { token: string; password: string; displayName?: string }) =>
+    request<{ status: string; email: string }>("POST", "/auth/invitations/accept", { body }),
+  recoverConsume: (token: string, newPassword: string) =>
+    request<{ status: string }>("POST", "/auth/recover/consume", { body: { token, newPassword } }),
+
+  // self-service MFA (signed-in user's own second factor)
+  mfaStatus: () => request<{ mfa: MfaState }>("GET", "/auth/mfa"),
+  mfaBegin: () => request<{ enrolment: MfaEnrolment }>("POST", "/auth/mfa/begin"),
+  mfaConfirm: (code: string) => request<{ mfa: MfaState }>("POST", "/auth/mfa/confirm", { body: { code } }),
+  mfaDisable: () => request<{ mfa: MfaState }>("POST", "/auth/mfa/disable"),
+
+  // admin invitations (members:manage)
+  adminInvitations: () => request<{ invitations: InvitationView[] }>("GET", "/admin/invitations"),
+  createAdminInvitation: (body: { email: string; displayName: string; role: Role }) =>
+    request<{ invitation: InvitationView; token: string; acceptPath: string }>("POST", "/admin/invitations", { body }),
+  revokeAdminInvitation: (id: string) =>
+    request<{ invitation: InvitationView }>("POST", `/admin/invitations/${encodeURIComponent(id)}/revoke`),
 
   // proof
   proofOverview: () => request<ProofOverview>("GET", "/proof/overview"),
