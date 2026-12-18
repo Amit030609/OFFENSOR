@@ -1,0 +1,72 @@
+name: Fly Provision (one-time infra)
+
+# One-time production provisioning: ensure the app exists, stage its secrets
+# (session key + KMS key generated in-runner; DB passwords generated in-runner;
+# Resend + public URL), provision Managed Postgres and bootstrap the two RLS
+# roles, then deploy. PAID resources are created, so this requires typing the
+# confirm word and only runs on manual dispatch.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type PROVISION to create paid infrastructure'
+        required: true
+        default: ''
+
+env:
+  FLY_APP: offensor-app
+  FLY_REGION: iad
+  MPG_NAME: offensor-db
+  MPG_PLAN: basic
+  APP_SCALE: '2'
+  PUBLIC_CONSOLE_URL: https://app.offensor.com
+  PUBLIC_URL: https://app.offensor.com
+
+jobs:
+  provision:
+    name: Provision app + database + first deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Guard
+        run: |
+          if [ "${{ github.event.inputs.confirm }}" != "PROVISION" ]; then
+            echo "::error::Refusing: type PROVISION to confirm paid infrastructure creation."
+            exit 1
+          fi
+          for s in FLY_API_TOKEN; do :; done
+          if [ -z "${{ secrets.FLY_API_TOKEN }}" ]; then
+            echo "::error::FLY_API_TOKEN secret is missing."; exit 1
+          fi
+
+      - name: Install psql + python
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client python3
+
+      - name: Stage app secrets (crypto generated in-runner; never logged)
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          FLY_ORG: ${{ vars.FLY_ORG }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+        run: |
+          export FLY_ORG="${FLY_ORG:-personal}"
+          export EMAIL_FROM="${EMAIL_FROM:-OFFENSOR <no-reply@offensor.com>}"
+          bash scripts/deploy/provision-app.sh
+
+      - name: Provision Managed Postgres + bootstrap roles
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          FLY_ORG: ${{ vars.FLY_ORG }}
+        run: |
+          export FLY_ORG="${FLY_ORG:-personal}"
+          # DB passwords are generated here and never leave the runner/Fly secrets.
+          export DB_OWNER_PASSWORD="$(openssl rand -base64 24 | tr -d '/+=' | head -c 32)"
+          export DB_APP_PASSWORD="$(openssl rand -base64 24 | tr -d '/+=' | head -c 32)"
+          bash scripts/deploy/provision-db.sh
+
+      - name: Deploy
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: bash scripts/deploy/deploy.sh

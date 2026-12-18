@@ -1,0 +1,33 @@
+name: Fly Deploy
+
+# Build + release the current code to the Fly app. Runs on manual dispatch, and
+# automatically on push to main ONLY when the repo variable DEPLOY_ON_PUSH is
+# "true" (so merges don't surprise-deploy until the platform is live and you opt
+# in). Assumes the app + database already exist (see Fly Provision).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+env:
+  FLY_APP: offensor-app
+  APP_SCALE: '2'
+  PUBLIC_URL: https://app.offensor.com
+
+jobs:
+  deploy:
+    name: Deploy to Fly
+    runs-on: ubuntu-latest
+    # Guard the push path behind an opt-in variable; dispatch always allowed.
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.DEPLOY_ON_PUSH == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Deploy
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "::error::FLY_API_TOKEN secret is missing."; exit 1
+          fi
+          bash scripts/deploy/deploy.sh

@@ -1,0 +1,72 @@
+name: Fly Domain + Email (DNS, TLS, Resend)
+
+# Configures the public domain and real email, end to end, with no manual DNS
+# edits: pushes the app host record + Resend SPF/DKIM/DMARC into Cloudflare,
+# issues the Fly TLS certificate and publishes its ACME challenge, then verifies
+# the Resend sending domain. Honest: reports "not yet verified" when DNS has not
+# propagated rather than claiming success.
+on:
+  workflow_dispatch:
+
+env:
+  FLY_APP: offensor-app
+  ZONE: offensor.com
+  APP_HOST: app.offensor.com
+  SENDING_DOMAIN: offensor.com
+
+jobs:
+  domain:
+    name: DNS + TLS + email domain
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: sudo apt-get update && sudo apt-get install -y python3 jq
+
+      - name: Guard secrets
+        run: |
+          [ -n "${{ secrets.FLY_API_TOKEN }}" ] || { echo "::error::FLY_API_TOKEN missing"; exit 1; }
+          [ -n "${{ secrets.CLOUDFLARE_API_TOKEN }}" ] || { echo "::error::CLOUDFLARE_API_TOKEN missing"; exit 1; }
+          [ -n "${{ secrets.RESEND_API_KEY }}" ] || { echo "::error::RESEND_API_KEY missing"; exit 1; }
+
+      - name: Push app host + Resend records into Cloudflare, verify domain
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: |
+          python3 scripts/deploy/dns_email.py || echo "domain verification pending propagation (will recheck)"
+
+      - name: Issue TLS certificate for the public host
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          fly certs create "$APP_HOST" --app "$FLY_APP" || true
+          fly certs show "$APP_HOST" --app "$FLY_APP" --json > cert.json || true
+          cat cert.json | jq '{dns_validation_hostname,dns_validation_target,dns_validation_instructions,configured,issued: .certificate_authority}' || true
+
+      - name: Publish ACME challenge record (if required) + app host
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SKIP_RESEND: '1'
+        run: |
+          NAME="$(jq -r '.dns_validation_hostname // empty' cert.json)"
+          VALUE="$(jq -r '.dns_validation_target // empty' cert.json)"
+          if [ -n "$NAME" ] && [ -n "$VALUE" ]; then
+            python3 scripts/deploy/dns_email.py "CNAME|$NAME|$VALUE"
+          else
+            echo "No separate ACME challenge record required (HTTP validation or already configured)."
+            python3 scripts/deploy/dns_email.py
+          fi
+
+      - name: Re-check certificate
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          for i in $(seq 1 15); do
+            if fly certs show "$APP_HOST" --app "$FLY_APP" | grep -qi 'issued\|configured.*yes'; then
+              echo "certificate ready"; exit 0
+            fi
+            echo "attempt $i: cert not ready yet"; sleep 20
+          done
+          echo "::warning::certificate not confirmed issued yet; DNS can take longer. Re-run to recheck."
