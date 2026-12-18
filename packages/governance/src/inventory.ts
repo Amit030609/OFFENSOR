@@ -128,6 +128,13 @@ export const DATA_CATEGORIES: DataCategory[] = [
 
   // --- reporting ---
   { table: "report_runs", orgColumn: "org_id", label: "Report runs", product: "reporting", classification: "internal", pii: false, appendOnly: true, description: "Append-only provenance ledger of generated reports (key, format, row count, integrity hash)." },
+
+  // --- exposure (CTEM/EASM, M10) ---
+  { table: "exposure_scopes", orgColumn: "org_id", label: "Exposure scopes", product: "exposure", classification: "confidential", pii: false, appendOnly: false, description: "Authorised discovery scopes (domains/IP ranges/ASNs the tenant attests it controls) and their verification state." },
+  { table: "exposure_sources", orgColumn: "org_id", label: "Discovery sources", product: "exposure", classification: "internal", pii: false, appendOnly: false, description: "Per-tenant discovery-source connection state (non-secret config only; credentials never stored here)." },
+  { table: "surface_assets", orgColumn: "org_id", label: "Surface assets", product: "exposure", classification: "confidential", pii: false, appendOnly: false, description: "The discovered external attack surface (domains, subdomains, IPs, hosts, services, certificates, endpoints)." },
+  { table: "exposures", orgColumn: "org_id", label: "Exposures", product: "exposure", classification: "confidential", pii: false, appendOnly: false, description: "Prioritised, lifecycle-tracked exposures on the external surface." },
+  { table: "exposure_events", orgColumn: "org_id", label: "Exposure events", product: "exposure", classification: "confidential", pii: false, appendOnly: true, description: "Append-only CTEM lifecycle and accountability trail for exposures." },
 ];
 
 /** Tables cleared + verified during a tenant erasure (every org_id table). */

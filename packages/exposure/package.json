@@ -1,0 +1,23 @@
+{
+  "name": "@offensor/exposure",
+  "version": "0.1.0",
+  "description": "Offensor CTEM + EASM: external attack-surface discovery (authorised, scope-controlled), a continuous exposure-management lifecycle, explainable exposure prioritisation and append-only accountability. No unauthorised scanning; no fabricated exploitability; demonstration data is flagged simulated.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "private": true,
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@offensor/platform-core": "workspace:*",
+    "@offensor/data": "workspace:*",
+    "@offensor/audit": "workspace:*"
+  },
+  "devDependencies": { "@types/node": "^22.10.7", "vitest": "^3.0.5" }
+}
