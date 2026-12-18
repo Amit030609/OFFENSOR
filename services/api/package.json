@@ -41,6 +41,7 @@
     "@offensor/integrations": "workspace:*",
     "@offensor/intel-ai": "workspace:*",
     "@offensor/command": "workspace:*",
+    "@offensor/exposure": "workspace:*",
     "@offensor/governance": "workspace:*",
     "@offensor/reporting": "workspace:*",
     "@offensor/observability": "workspace:*"

@@ -665,6 +665,9 @@ importers:
       '@offensor/evidence-schema':
         specifier: workspace:*
         version: link:../../packages/evidence-schema
+      '@offensor/exposure':
+        specifier: workspace:*
+        version: link:../../packages/exposure
       '@offensor/forecast':
         specifier: workspace:*
         version: link:../../packages/forecast
