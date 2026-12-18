@@ -59,11 +59,20 @@ import {
   disableUserMfa,
   userMfaState,
   consumeCustomerRecovery,
+  initCustomerRecovery,
   InvitationError,
   RecoveryError,
   type Role,
   type Subject,
 } from "@offensor/iam";
+import {
+  senderFromEnv,
+  buildInvitationEmail,
+  buildRecoveryEmail,
+  activationUrl,
+  recoveryUrl,
+  type EmailSender,
+} from "@offensor/notify";
 import {
   createAsset,
   listAssets,
@@ -426,6 +435,10 @@ export interface AppServices {
   bus: EventBus;
   logger: Logger;
   metrics: MetricsRegistry;
+  /** Transactional email sender (invitation, recovery). Null adapter when unconfigured. */
+  email: EmailSender;
+  /** True when a real delivering provider is configured (not null/console). */
+  emailDelivering: boolean;
 }
 
 export interface BuildAppOptions {
@@ -435,6 +448,8 @@ export interface BuildAppOptions {
   logger?: Logger;
   /** Metrics registry; a fresh one per app unless supplied. */
   metrics?: MetricsRegistry;
+  /** Email sender override (tests inject a capturing sender). Defaults to env selection. */
+  email?: EmailSender;
 }
 
 export function buildServices(options: BuildAppOptions = {}): AppServices {
@@ -450,7 +465,18 @@ export function buildServices(options: BuildAppOptions = {}): AppServices {
   const auth = new AuthService(sessions);
   const platformAuth = new PlatformAuthService(tokens);
   const bus = new EventBus();
-  return { tokens, sessions, auth, platformAuth, bus, logger, metrics };
+  let email: EmailSender;
+  let emailDelivering: boolean;
+  if (options.email) {
+    email = options.email;
+    emailDelivering = true;
+  } else {
+    const selection = senderFromEnv();
+    email = selection.sender;
+    emailDelivering = selection.delivering;
+    logger.info("email adapter selected", { provider: email.name, delivering: emailDelivering, note: selection.note });
+  }
+  return { tokens, sessions, auth, platformAuth, bus, logger, metrics, email, emailDelivering };
 }
 
 function subjectFor(userId: UserId, orgId: OrgId, role: Role): Subject {
@@ -898,8 +924,42 @@ export function buildRouter(services: AppServices): Router {
     },
   });
 
-  // Consume a recovery token to set a new password (token minted by operator CLI;
-  // no customer mail service is configured yet).
+  // Request a password-recovery email. Always returns 200 with no indication of
+  // whether the account exists (no enumeration). When email is configured and
+  // the account exists, a single-use recovery link is emailed; otherwise the
+  // operator CLI remains the fallback for issuing a token.
+  router.add({
+    method: "POST",
+    pattern: "/auth/recover/request",
+    handler: async (ctx) => {
+      const ipHash = remoteHashFrom(ctx.headers) ?? "";
+      if (!tokenRedeemLimiter.hit(ipHash ? `recoverreq:${ipHash}` : "")) {
+        return json(429, { error: { code: "rate_limited", message: "too many attempts; please try again later" } });
+      }
+      const b = asRecord(ctx.body);
+      const email = typeof b.email === "string" ? b.email : "";
+      if (email) {
+        try {
+          const issued = await initCustomerRecovery(email);
+          if (issued) {
+            try {
+              await services.email.send(buildRecoveryEmail({ to: issued.email, recoveryUrl: recoveryUrl(issued.token) }));
+            } catch (err) {
+              services.logger.warn("recovery email threw", { error: err instanceof Error ? err.message : String(err) });
+            }
+          }
+        } catch (err) {
+          // Never reveal failure specifics to the caller; log for operators.
+          services.logger.warn("recovery request failed", { error: err instanceof Error ? err.message : String(err) });
+        }
+      }
+      // Uniform response regardless of outcome.
+      return json(200, { status: "ok" });
+    },
+  });
+
+  // Consume a recovery token to set a new password. The token is delivered by
+  // the recovery email above when email is configured, or by the operator CLI.
   router.add({
     method: "POST",
     pattern: "/auth/recover/consume",
@@ -3534,10 +3594,35 @@ export function buildRouter(services: AppServices): Router {
           outcome: "success",
           metadata: { email: invitation.email, role: invitation.role },
         });
-        // The token is returned to the inviting admin only (over their
-        // authenticated channel), never logged. acceptPath is relative; the
-        // console builds the full link.
-        return json(201, { invitation, token, acceptPath: `#/accept?token=${token}` });
+        // Best-effort email delivery of the activation link. Never fails the
+        // request: when email is unconfigured or the provider errors, the admin
+        // still receives the link below to share out of band. The token is
+        // returned to the inviting admin only (authenticated channel), never
+        // logged; acceptPath is relative and the console builds the full link.
+        let emailed = false;
+        try {
+          let orgName = "your organisation";
+          try {
+            const org = await getOwnOrganization(ctx.auth.tenant);
+            if (org?.name) orgName = org.name;
+          } catch { /* fall back to the generic name */ }
+          const outcome = await services.email.send(
+            buildInvitationEmail({
+              to: invitation.email,
+              orgName,
+              role: invitation.role,
+              activationUrl: activationUrl(token),
+              ...(invitation.displayName ? { inviteeName: invitation.displayName } : {}),
+            }),
+          );
+          emailed = outcome.status === "sent" && services.emailDelivering;
+          if (outcome.status === "error") {
+            services.logger.warn("invitation email failed", { invitationId: invitation.id, detail: outcome.detail });
+          }
+        } catch (err) {
+          services.logger.warn("invitation email threw", { invitationId: invitation.id, error: err instanceof Error ? err.message : String(err) });
+        }
+        return json(201, { invitation, token, acceptPath: `#/accept?token=${token}`, emailed });
       } catch (e) {
         if (e instanceof InvitationError) {
           return json(e.status, { error: { code: "invitation_failed", message: e.message } });
