@@ -574,6 +574,44 @@ async function request<T>(method: string, path: string, opts: { body?: unknown; 
   return json as T;
 }
 
+// ---- Governance (M8.6-C) --------------------------------------------------
+export interface InventorySummary {
+  tenantTables: number;
+  piiCategories: number;
+  appendOnlyCategories: number;
+  retentionEligible: number;
+  byClassification: Record<string, number>;
+}
+export interface DataCategoryView {
+  table: string; label: string; product: string;
+  classification: "public" | "internal" | "confidential" | "restricted";
+  pii: boolean; appendOnly: boolean; retentionEligible: boolean; description: string;
+}
+export interface RetentionPolicyView {
+  id: string; category: string; retentionDays: number; enabled: boolean;
+  updatedBy: string | null; createdAt: string; updatedAt: string;
+}
+export interface RetentionCategoryView {
+  category: string; label: string; table: string; ageColumn: string;
+  classification: string; description: string;
+}
+export interface RetentionRunView {
+  orgId: string; dryRun: boolean; ranAt: string; totalRows: number;
+  categories: { category: string; table: string; ageColumn: string; retentionDays: number; rows: number }[];
+}
+export interface ErasurePlanView {
+  orgId: string; orgLabel: string | null; totalRows: number;
+  tables: { table: string; rows: number }[];
+}
+export interface ErasureResultView {
+  id: string; orgId: string; orgLabel: string | null; verified: boolean;
+  tablesCleared: number; rowsDeleted: number; residual: { table: string; rows: number }[]; erasedAt: string;
+}
+export interface ErasureLogView {
+  id: string; orgId: string; orgLabel: string | null; requestedBy: string | null;
+  reason: string | null; tablesCleared: number; rowsDeleted: number; verified: boolean; createdAt: string;
+}
+
 export type LoginResult =
   | { kind: "authenticated"; session: Session }
   | { kind: "org_selection_required"; userId: string; options: OrgOption[] };
@@ -793,4 +831,18 @@ export const api = {
   remediationDetail: (id: string) => request<{ item: RemediationItem; events: RemediationEvent[] }>("GET", `/command/remediation/${id}`),
   setRemediationStatus: (id: string, body: { status: RemediationStatus; note?: string; ownerUserId?: string }) =>
     request<{ item: RemediationItem }>("POST", `/command/remediation/${id}/status`, { body }),
+
+  // governance
+  governanceInventory: () =>
+    request<{ summary: InventorySummary; categories: DataCategoryView[] }>("GET", "/governance/inventory"),
+  retentionPolicies: () =>
+    request<{ policies: RetentionPolicyView[]; catalogue: RetentionCategoryView[] }>("GET", "/governance/retention"),
+  setRetentionPolicy: (body: { category: string; retentionDays: number; enabled?: boolean }) =>
+    request<{ policy: RetentionPolicyView }>("PUT", "/governance/retention", { body }),
+  enforceRetention: (dryRun = false) =>
+    request<{ run: RetentionRunView }>("POST", `/governance/retention/enforce${dryRun ? "?dryRun=true" : ""}`, { body: {} }),
+  erasurePlan: () => request<{ plan: ErasurePlanView }>("GET", "/governance/erasure/plan"),
+  erasureLog: () => request<{ entries: ErasureLogView[] }>("GET", "/governance/erasure/log"),
+  eraseTenant: (confirmOrgId: string, reason?: string) =>
+    request<{ result: ErasureResultView }>("POST", "/governance/erasure", { body: { confirmOrgId, ...(reason ? { reason } : {}) } }),
 };

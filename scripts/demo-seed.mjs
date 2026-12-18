@@ -35,6 +35,7 @@ const { createMonitor, connectProvider, runCollection, listIntel, openCase, reco
 const { connectConnector: connectIntegration, provisionCredentials: provisionIntegration, runIngestJob } = await import(d("packages/integrations/dist/index.js"));
 const { generateBrief, configureModelProvider, provisionModelCredentials } = await import(d("packages/intel-ai/dist/index.js"));
 const { syncNotifications, createRemediation, updateRemediationStatus } = await import(d("packages/command/dist/index.js"));
+const { setRetentionPolicy } = await import(d("packages/governance/dist/index.js"));
 
 const DEMO = {
   orgName: "Meridian Financial (Demo)",
@@ -495,6 +496,13 @@ async function main() {
     await updateRemediationStatus(pctx, rem.id, { status: "in_progress", note: "Assigned to the security team (demo)." });
     console.log(`[seed]   remediation ${rem.id} → in_progress, append-only history started`);
   }
+
+  // ---- Governance: enforceable retention policies --------------------------
+  console.log("[seed] configuring data-retention policies…");
+  await setRetentionPolicy(pctx, { category: "domain_events", retentionDays: 365, enabled: true });
+  await setRetentionPolicy(pctx, { category: "command_notifications", retentionDays: 180, enabled: true });
+  await setRetentionPolicy(pctx, { category: "integration_jobs", retentionDays: 90, enabled: true });
+  console.log("[seed]   3 retention policies set (events 365d, notifications 180d, jobs 90d)");
 
   console.log("\n[seed] done.");
   console.log(`[seed]   org:     ${org.name}  (${org.id})`);

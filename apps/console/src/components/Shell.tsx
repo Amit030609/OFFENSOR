@@ -102,6 +102,14 @@ export const PRODUCTS: ProductDef[] = [
       { to: "#/darkwatch/cases", label: "Cases & response", icon: "⚿" },
     ],
   },
+  {
+    key: "governance", label: "Governance", to: "#/governance/inventory", available: true,
+    nav: [
+      { to: "#/governance/inventory", label: "Data inventory", icon: "▦" },
+      { to: "#/governance/retention", label: "Retention", icon: "◷" },
+      { to: "#/governance/erasure", label: "Tenant erasure", icon: "⊘" },
+    ],
+  },
 ];
 
 function pathOf(hash: string): string {

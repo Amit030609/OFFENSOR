@@ -41,6 +41,7 @@
     "@offensor/integrations": "workspace:*",
     "@offensor/intel-ai": "workspace:*",
     "@offensor/command": "workspace:*",
+    "@offensor/governance": "workspace:*",
     "@offensor/observability": "workspace:*"
   },
   "devDependencies": {

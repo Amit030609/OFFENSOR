@@ -258,6 +258,17 @@ import {
   type Severity as CommandSeverity,
   type RemediationStatus,
 } from "@offensor/command";
+import {
+  DATA_CATEGORIES,
+  inventorySummary,
+  retentionCatalogue,
+  listRetentionPolicies,
+  setRetentionPolicy,
+  enforceRetention,
+  planTenantErasure,
+  eraseTenant,
+  listErasures,
+} from "@offensor/governance";
 import { json, type AuthContext, type RequestContext } from "./context.js";
 import { Router } from "./http/router.js";
 import { createApiServer } from "./http/server.js";
@@ -437,6 +448,10 @@ function integrationsResource(orgId: OrgId) {
 
 function intelResource(orgId: OrgId) {
   return { type: "intel" as const, attributes: { orgId } };
+}
+
+function governanceResource(orgId: OrgId) {
+  return { type: "governance" as const, attributes: { orgId } };
 }
 
 /** Summary projection — safe for lists; no private material exists in a record. */
@@ -2730,6 +2745,134 @@ export function buildRouter(services: AppServices): Router {
       authorize(ctx.auth.subject, "read", intelResource(ctx.auth.orgId));
       const brief = await getBrief(ctx.auth.tenant, ctx.params.id!);
       return json(200, { brief });
+    }),
+  });
+
+  // --- Data governance (M8.6-C) --------------------------------------------
+  // The authoritative data inventory, enforceable retention, and verified
+  // tenant erasure. Reads need governance:read; retention management needs
+  // governance:manage (admin+); tenant erasure needs governance:erase, which
+  // only the owner role holds. Every route is tenant-scoped: a caller can only
+  // ever read, configure or erase THEIR OWN organisation.
+
+  router.add({
+    method: "GET",
+    pattern: "/governance/inventory",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", governanceResource(ctx.auth.orgId));
+      return json(200, {
+        summary: inventorySummary(),
+        categories: DATA_CATEGORIES.map((c) => ({
+          table: c.table, label: c.label, product: c.product,
+          classification: c.classification, pii: c.pii, appendOnly: c.appendOnly,
+          retentionEligible: Boolean(c.retention) && !c.appendOnly,
+          description: c.description,
+        })),
+      });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/governance/retention",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", governanceResource(ctx.auth.orgId));
+      const [policies, catalogue] = await Promise.all([
+        listRetentionPolicies({ ...ctx.auth.tenant, principal: ctx.auth.principal }),
+        Promise.resolve(retentionCatalogue()),
+      ]);
+      return json(200, { policies, catalogue });
+    }),
+  });
+
+  router.add({
+    method: "PUT",
+    pattern: "/governance/retention",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", governanceResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const category = reqStr(b, "category");
+      const retentionDays = Number(b.retentionDays);
+      const enabled = typeof b.enabled === "boolean" ? b.enabled : undefined;
+      const policy = await setRetentionPolicy(
+        { ...ctx.auth.tenant, principal: ctx.auth.principal },
+        { category, retentionDays, ...(enabled === undefined ? {} : { enabled }) },
+      );
+      return json(200, { policy });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/governance/retention/enforce",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "manage", governanceResource(ctx.auth.orgId));
+      const dryRun = ctx.query.get("dryRun") === "true";
+      const t0 = performance.now();
+      const run = await enforceRetention(ctx.auth.orgId, {
+        dryRun,
+        actor: ctx.auth.principal,
+      });
+      ctx.log.info("governance.retention.enforced", {
+        dryRun, totalRows: run.totalRows, categories: run.categories.length,
+        durationMs: Math.round(performance.now() - t0),
+      });
+      services.metrics.inc("governance_retention_runs_total", { mode: dryRun ? "dry_run" : "enforced" });
+      return json(200, { run });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/governance/erasure/plan",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", governanceResource(ctx.auth.orgId));
+      const plan = await planTenantErasure(ctx.auth.orgId);
+      return json(200, { plan });
+    }),
+  });
+
+  router.add({
+    method: "GET",
+    pattern: "/governance/erasure/log",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      authorize(ctx.auth.subject, "read", governanceResource(ctx.auth.orgId));
+      // Scoped to the caller's own org: a tenant never sees another's ledger.
+      const entries = await listErasures({ orgId: ctx.auth.orgId });
+      return json(200, { entries });
+    }),
+  });
+
+  router.add({
+    method: "POST",
+    pattern: "/governance/erasure",
+    requireAuth: true,
+    handler: authed(async (ctx) => {
+      // Owner-only (governance:erase ⊂ *:*) AND an explicit confirmation that
+      // must equal the caller's own org id — a deliberate, unambiguous act that
+      // can only ever target the authenticated tenant, never another.
+      authorize(ctx.auth.subject, "erase", governanceResource(ctx.auth.orgId));
+      const b = asRecord(ctx.body);
+      const confirmOrgId = reqStr(b, "confirmOrgId");
+      if (confirmOrgId !== ctx.auth.orgId) {
+        throw new ValidationError("confirmOrgId does not match the authenticated organization", {
+          safeMessage: "Erasure confirmation did not match this organization.",
+        });
+      }
+      const reason = typeof b.reason === "string" ? b.reason : undefined;
+      ctx.log.warn("governance.erasure.requested", { orgId: ctx.auth.orgId });
+      const result = await eraseTenant(ctx.auth.orgId, {
+        requestedBy: ctx.auth.principal,
+        ...(reason ? { reason } : {}),
+      });
+      services.metrics.inc("governance_erasures_total", { verified: String(result.verified) });
+      return json(200, { result });
     }),
   });
 
