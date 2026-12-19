@@ -9,7 +9,10 @@ app = "offensor-app"            # placeholder — replace with your Fly app name
 primary_region = "iad"          # choose a region close to your customers
 
 [build]
-  dockerfile = "deploy/Dockerfile"
+  # Resolved relative to THIS config file's directory (deploy/), so just
+  # "Dockerfile" => deploy/Dockerfile. The build context is the repo root
+  # (deploy.sh runs fly deploy from there), which the Dockerfile's COPYs need.
+  dockerfile = "Dockerfile"
 
 # Non-secret configuration. Secrets are set with `fly secrets set KEY=value`:
 #   OFFENSOR_DB_HOST, OFFENSOR_DB_OWNER_PASSWORD, OFFENSOR_DB_APP_PASSWORD,
