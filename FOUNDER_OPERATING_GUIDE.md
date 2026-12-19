@@ -17,8 +17,8 @@ the service. **You never need a terminal, a script, or any developer tool.** Any
 
 OFFENSOR has **two separate front doors**, deliberately isolated from each other:
 
-1. **Founder / Super Admin — *you.*** You run the whole platform: create customer organizations, manage
-   users across all of them, and watch platform health and audit logs.
+1. **Founder / Super Admin — this is you.** You run the whole platform: create customer organizations,
+   manage users across all of them, and watch platform health and audit logs.
    **Address:** `https://app.offensor.com/#/platform`
 2. **Customer** — your customers and their teams. They only ever see **their own** organization's data.
    They can never reach the Super Admin area.
