@@ -191,24 +191,31 @@ async function pollEvent(id, want, maxMs = 45000) {
       const ownerToken = ol.json?.token;
       ok(ol.status === 200 && !!ownerToken, `owner login -> ${ol.status}`);
 
-      // Invite an admin whose address is Resend's delivery simulator, so the
-      // app sends a genuinely deliverable invitation and we observe emailed=true.
+      // (1) Invitation + activation DELIVERY proof: invite the delivery
+      // simulator so the app sends a genuinely deliverable invitation. We assert
+      // emailed=true and accept the invite (activation path). We do NOT log in as
+      // this shared simulator address (it accumulates state across runs); the
+      // login + MFA sub-flow below uses a fresh unique user instead.
       const inviteTo = "delivered@resend.dev";
       const inv = await app("POST", "/admin/invitations", { email: inviteTo, displayName: "EV Admin", role: "admin" }, ownerToken);
       ok(inv.status === 201 && !!inv.json?.token, `invitation created -> ${inv.status}`);
       ok(inv.json?.emailed === true, `invitation emailed via Resend (emailed=${inv.json?.emailed})`);
       summary.invitationEmailed = inv.json?.emailed === true;
+      const acc = await app("POST", "/auth/invitations/accept", { token: inv.json?.token, password: "Admin-EmailVerify-2026!pw", displayName: "EV Admin" });
+      ok(acc.status === 201 || acc.status === 409, `activation (accept invite) -> ${acc.status}`);
 
-      // Activation link path: accept the invitation (single-use).
-      const adminPw = "Admin-EmailVerify-2026!pw";
-      const acc = await app("POST", "/auth/invitations/accept", { token: inv.json?.token, password: adminPw, displayName: "EV Admin" });
-      ok(acc.status === 201, `activation (accept invite) -> ${acc.status}`);
-
-      // MFA enrolment -> confirm. Confirming fires the MFA-enabled security
-      // notification to the (deliverable) simulator address.
-      const al = await app("POST", "/auth/login", { email: inviteTo, password: adminPw });
+      // (2) MFA-enabled notice: a FRESH unique admin each run (no shared state),
+      // so login always succeeds and enrolment is clean. Confirming MFA fires the
+      // MFA-enabled security notification through the live Resend path.
+      const mfaAdmin = `ev-mfa-${uniq}@acc.offensor.test`;
+      const mfaPw = "EV-Mfa-2026!strongpw";
+      const inv2 = await app("POST", "/admin/invitations", { email: mfaAdmin, displayName: "EV MFA Admin", role: "admin" }, ownerToken);
+      ok(inv2.status === 201 && !!inv2.json?.token, `mfa-admin invitation -> ${inv2.status}`);
+      const acc2 = await app("POST", "/auth/invitations/accept", { token: inv2.json?.token, password: mfaPw, displayName: "EV MFA Admin" });
+      ok(acc2.status === 201, `mfa-admin activation -> ${acc2.status}`);
+      const al = await app("POST", "/auth/login", { email: mfaAdmin, password: mfaPw });
       const adminToken = al.json?.token;
-      ok(al.status === 200 && !!adminToken, `admin login -> ${al.status}`);
+      ok(al.status === 200 && !!adminToken, `mfa-admin login -> ${al.status}`);
       if (adminToken) {
         const begin = await app("POST", "/auth/mfa/begin", {}, adminToken);
         const secret = begin.json?.enrolment?.secret;
@@ -220,26 +227,32 @@ async function pollEvent(id, want, maxMs = 45000) {
         }
       }
 
-      // Password recovery path for that now-real user. Uniform 200 (no enum).
-      // (The password-changed notice fires on recovery-consume, which requires
-      // the emailed token; its send path is the same proven Resend adapter.)
+      // (3) Password recovery: request a recovery email for the simulator user.
+      // Uniform 200 (no enumeration). The password-changed notice fires on
+      // recovery CONSUME, which requires the emailed token (never returned by
+      // the API), so it is covered by unit tests + the shared proven adapter.
       const rec = await app("POST", "/auth/recover/request", { email: inviteTo });
       ok(rec.status === 200, `recovery request accepted -> ${rec.status}`);
       summary.recoveryRequested = rec.status === 200;
 
-      // Best-effort: if Resend exposes a list endpoint, confirm the app-sent
-      // messages reached the simulator (delivered). Not all keys/plans expose it.
-      await sleep(4000); // allow Resend to record events
-      const listed = await resend("GET", "/emails?limit=30");
+      // Cross-check against Resend's log: (a) app-sent mail to the simulator is
+      // delivered; (b) the live app actually sent an MFA-enabled notice.
+      await sleep(5000); // allow Resend to record events
+      const listed = await resend("GET", "/emails?limit=40");
       if (listed.status === 200 && Array.isArray(listed.json?.data)) {
-        const recent = listed.json.data.filter((m) => Array.isArray(m.to) ? m.to.includes(inviteTo) : m.to === inviteTo);
-        const delivered = recent.filter((m) => (m.last_event || m.status) === "delivered");
-        const subjects = [...new Set(recent.map((m) => (m.subject || "").slice(0, 40)))];
-        console.log(`  Resend list: ${recent.length} recent message(s) to ${inviteTo}; ${delivered.length} delivered`);
-        console.log(`  subjects: ${subjects.join(" | ")}`);
-        ok(delivered.length >= 1, `app-sent message(s) to ${inviteTo} show delivered in Resend`, true);
-        summary.appMessagesDelivered = delivered.length;
-        summary.appMessageSubjects = subjects;
+        const data = listed.json.data;
+        const toSim = data.filter((m) => Array.isArray(m.to) ? m.to.includes(inviteTo) : m.to === inviteTo);
+        const deliveredSim = toSim.filter((m) => (m.last_event || m.status) === "delivered");
+        const simSubjects = [...new Set(toSim.map((m) => (m.subject || "").slice(0, 40)))];
+        console.log(`  Resend list: ${toSim.length} msg(s) to ${inviteTo}; ${deliveredSim.length} delivered`);
+        console.log(`  simulator subjects: ${simSubjects.join(" | ")}`);
+        ok(deliveredSim.length >= 1, `app-sent mail to ${inviteTo} shows delivered in Resend`, true);
+        const mfaMsg = data.filter((m) => /multi-factor authentication was enabled/i.test(m.subject || ""));
+        console.log(`  MFA-enabled notices found in Resend log: ${mfaMsg.length}`);
+        ok(mfaMsg.length >= 1, `live app sent an MFA-enabled notice through Resend`, true);
+        summary.appMessagesDelivered = deliveredSim.length;
+        summary.mfaNoticesInLog = mfaMsg.length;
+        summary.simSubjects = simSubjects;
       } else {
         console.log(`  Resend list endpoint not available (status ${listed.status}) — relying on emailed=true + pipeline delivery proof`);
         summary.appMessagesDelivered = "list-endpoint-unavailable";
