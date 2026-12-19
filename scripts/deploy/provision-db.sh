@@ -27,64 +27,96 @@ set -euo pipefail
 
 log() { printf '\n--- %s\n' "$1"; }
 
+CJSON="$(mktemp)"
+
+getjson() { # getjson <file> <key> -> prints value or empty
+  python3 -c 'import sys,json
+try: d=json.load(open(sys.argv[1]))
+except Exception: d={}
+print(d.get(sys.argv[2],"") or "")' "$1" "$2" 2>/dev/null || true
+}
+cluster_id_from_list() {
+  fly mpg list --json 2>/dev/null | python3 -c 'import sys,json,os
+try: d=json.load(sys.stdin)
+except Exception: d=[]
+print(next((c["id"] for c in d if c.get("name")==os.environ["MPG_NAME"]), ""))' 2>/dev/null || true
+}
+
 log "1. Ensure Managed Postgres cluster '$MPG_NAME' exists"
-if fly mpg list --json 2>/dev/null | grep -q "\"name\": *\"$MPG_NAME\""; then
-  echo "cluster already exists — skipping create"
+# 'mpg list' is organization-scoped, so it works with an org-scoped token.
+MPG_ID="$(cluster_id_from_list)"
+if [ -n "$MPG_ID" ]; then
+  echo "cluster already exists (id=$MPG_ID)"
+  fly mpg status "$MPG_ID" --json > "$CJSON" 2>/dev/null || true
 else
   echo "creating cluster (plan=$MPG_PLAN region=$FLY_REGION org=$FLY_ORG)"
-  fly mpg create \
-    --name "$MPG_NAME" \
-    --org "$FLY_ORG" \
-    --region "$FLY_REGION" \
-    --plan "$MPG_PLAN"
+  fly mpg create --name "$MPG_NAME" --org "$FLY_ORG" --region "$FLY_REGION" --plan "$MPG_PLAN" --json > "$CJSON"
+  MPG_ID="$(getjson "$CJSON" id)"
+  [ -n "$MPG_ID" ] || MPG_ID="$(cluster_id_from_list)"
+  echo "created cluster (id=${MPG_ID:-<unresolved>})"
 fi
+[ -n "${MPG_ID:-}" ] || { echo "ERROR: could not resolve Managed Postgres cluster id"; exit 1; }
 
-log "2. Resolve cluster id"
-MPG_ID="$(fly mpg list --json 2>/dev/null \
-  | python3 -c 'import sys,json;[print(c["id"]) for c in json.load(sys.stdin) if c.get("name")==__import__("os").environ["MPG_NAME"]]' \
-  || true)"
-echo "cluster id: ${MPG_ID:-<unresolved>}"
-[ -n "${MPG_ID:-}" ] || { echo "ERROR: could not resolve cluster id from 'fly mpg list --json'"; exit 1; }
-
-log "3. Obtain an admin connection string (value is masked; structure only)"
-# fly mpg status / attach exposes connection details. We request a connection
-# string and parse it without echoing the password.
-ADMIN_URI="$(fly mpg status "$MPG_ID" --json 2>/dev/null \
-  | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("connection_string") or d.get("uri") or "")' \
-  || true)"
-if [ -z "$ADMIN_URI" ]; then
-  echo "status did not expose a connection string; trying 'fly mpg attach'"
-  fly mpg attach "$MPG_ID" --app "$FLY_APP" || true
-  # When attached, Fly sets DATABASE_URL as an app secret; we still need a direct
-  # admin URI for role bootstrap. Surface what status returns for calibration:
-  fly mpg status "$MPG_ID" 2>&1 | sed -E 's/(password|:[^@/]+@)/<redacted>/gi' | head -40
+log "2. Resolve connection details (passwords never printed)"
+# connection_string reaches the cluster over the org PRIVATE network only — the
+# app (a Fly Machine in the same org) uses it directly. This runner is NOT on
+# that network, so the role bootstrap below goes through a local proxy instead.
+CONN="$(getjson "$CJSON" connection_string)"; [ -n "$CONN" ] || CONN="$(getjson "$CJSON" uri)"
+if [ -z "$CONN" ]; then
+  fly mpg status "$MPG_ID" --json > "$CJSON" 2>/dev/null || true
+  CONN="$(getjson "$CJSON" connection_string)"; [ -n "$CONN" ] || CONN="$(getjson "$CJSON" uri)"
 fi
-[ -n "$ADMIN_URI" ] || { echo "NEED-CALIBRATION: no admin URI yet; inspect masked status above and adjust script"; exit 2; }
+[ -n "$CONN" ] || { echo "ERROR: no connection_string for cluster $MPG_ID"; exit 1; }
+PROXY_CONN="$(getjson "$CJSON" proxy_connection_string)"
+PROXY_CMD="$(getjson "$CJSON" proxy_command)"
 
-# Parse host/port/user/db from the URI without printing the password.
-read -r PGHOST PGPORT PGUSER PGADB <<EOF
-$(python3 - "$ADMIN_URI" <<'PY'
+# Parse the PRIVATE endpoint (for the app's secrets) without printing the password.
+read -r PGHOST PGPORT PGADMINUSER PGADMINDB <<EOF
+$(python3 - "$CONN" <<'PY'
 import sys,urllib.parse as u
 p=u.urlparse(sys.argv[1])
-print(p.hostname, p.port or 5432, p.username, (p.path or "/postgres").lstrip("/"))
+print(p.hostname, p.port or 5432, p.username, (p.path or "/postgres").lstrip("/") or "postgres")
 PY
 )
 EOF
-echo "admin host=$PGHOST port=$PGPORT user=$PGUSER db=$PGADB  (password withheld)"
+echo "private host=$PGHOST port=$PGPORT admin_user=$PGADMINUSER admin_db=$PGADMINDB (password withheld)"
 
-log "4. Bootstrap OFFENSOR roles + database via scripts/db/bootstrap.sql"
-export PGPASSWORD
-PGPASSWORD="$(python3 - "$ADMIN_URI" <<'PY'
+log "3. Open local proxy to the cluster and bootstrap roles + databases"
+# Prefer the proxy command Fly handed us; otherwise use the documented default
+# ('fly mpg proxy <id>' forwards localhost:16380 -> cluster).
+[ -n "$PROXY_CMD" ] || PROXY_CMD="fly mpg proxy $MPG_ID"
+echo "proxy: ${PROXY_CMD%% *} ... (args hidden)"
+bash -c "$PROXY_CMD" >/tmp/mpg-proxy.log 2>&1 &
+PROXY_PID=$!
+trap 'kill "$PROXY_PID" 2>/dev/null || true' EXIT
+up=""
+for _ in $(seq 1 45); do
+  if (exec 3<>/dev/tcp/127.0.0.1/16380) 2>/dev/null; then exec 3>&- 3<&-; up=1; break; fi
+  sleep 1
+done
+[ -n "$up" ] || { echo "ERROR: local DB proxy did not come up on 127.0.0.1:16380"; sed -n '1,40p' /tmp/mpg-proxy.log 2>/dev/null; exit 1; }
+
+# Bootstrap through the proxy. Prefer the proxy connection string Fly gave us
+# (points at localhost:16380 with admin creds); else reconstruct it from the
+# private connection string's credentials over the local proxy.
+if [ -n "$PROXY_CONN" ]; then
+  psql "$PROXY_CONN" -v owner_pw="$DB_OWNER_PASSWORD" -v app_pw="$DB_APP_PASSWORD" -f scripts/db/bootstrap.sql
+else
+  export PGPASSWORD
+  PGPASSWORD="$(python3 - "$CONN" <<'PY'
 import sys,urllib.parse as u
 print(u.urlparse(sys.argv[1]).password or "")
 PY
 )"
-psql "host=$PGHOST port=$PGPORT user=$PGUSER dbname=$PGADB sslmode=require" \
-  -v owner_pw="$DB_OWNER_PASSWORD" -v app_pw="$DB_APP_PASSWORD" \
-  -f scripts/db/bootstrap.sql
-unset PGPASSWORD
+  psql "host=127.0.0.1 port=16380 user=$PGADMINUSER dbname=$PGADMINDB sslmode=require" \
+    -v owner_pw="$DB_OWNER_PASSWORD" -v app_pw="$DB_APP_PASSWORD" \
+    -f scripts/db/bootstrap.sql
+  unset PGPASSWORD
+fi
+kill "$PROXY_PID" 2>/dev/null || true
+trap - EXIT
 
-log "5. Publish OFFENSOR_DB_* secrets to the app (values masked by Fly)"
+log "4. Publish OFFENSOR_DB_* secrets to the app (PRIVATE host; values masked by Fly)"
 fly secrets set --app "$FLY_APP" --stage \
   OFFENSOR_DB_HOST="$PGHOST" \
   OFFENSOR_DB_PORT="$PGPORT" \
