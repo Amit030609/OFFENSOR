@@ -12,12 +12,18 @@ function AuthShell({ title, sub, children, foot }: { title: string; sub: string;
           <span style={{ fontWeight: 600, fontSize: 20 }}>Offensor</span>
           <span className="cx-badge cx-badge--neutral" style={{ marginLeft: 6 }}>Platform</span>
         </div>
-        <div className="cx-login__tag">Founder &amp; Super Admin control plane.</div>
-        <ul className="cx-login__pts">
-          <li>Operate the platform: customers, users and access</li>
-          <li>Separate, audited administration — isolated from customer data</li>
-          <li>Secure single-use activation, MFA and session control</li>
-        </ul>
+        <div>
+          <div className="cx-eyebrow" style={{ color: "var(--ofs-iron)", marginBottom: 14 }}>FOUNDER CONTROL PLANE</div>
+          <div className="cx-login__tag">Super Admin control plane.</div>
+          <ul className="cx-login__pts" style={{ marginTop: 28 }}>
+            <li>Operate the platform: customers, users and access</li>
+            <li>Separate, audited administration — isolated from customer data</li>
+            <li>Secure single-use activation, MFA and session control</li>
+          </ul>
+        </div>
+        <div className="cx-login__status">
+          <span className="cx-live-dot" aria-hidden /> Isolated control plane · audited
+        </div>
       </div>
       <div className="cx-login__formside">
         <div className="cx-login__card">

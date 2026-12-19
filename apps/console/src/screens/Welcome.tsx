@@ -1,4 +1,4 @@
-import { PageHead, Card, Badge, Loading } from "../components/ui.js";
+import { PageHead, Card, Badge, Donut, Loading } from "../components/ui.js";
 import { useAuth } from "../auth.js";
 import { useAsync } from "../hooks.js";
 import { api } from "../api.js";
@@ -88,21 +88,34 @@ export function Welcome() {
       {data.data ? (
         <>
           <Card title={`Setup progress — ${doneCount} of ${steps.length} complete`}>
-            <div className="cx-stack">
-              {steps.map((s, i) => (
-                <div key={s.key} className="cx-row" style={{ alignItems: "flex-start", gap: 14, justifyContent: "space-between" }}>
-                  <div className="cx-row" style={{ alignItems: "flex-start", gap: 12 }}>
-                    <span className="cx-avatar" aria-hidden style={{ opacity: s.done ? 1 : 0.5 }}>{s.done ? "✓" : i + 1}</span>
-                    <div>
-                      <div style={{ fontWeight: 600 }}>{s.title} {s.done ? <Badge kind="ok">Done</Badge> : null}</div>
-                      <div className="cx-muted" style={{ maxWidth: 560 }}>{s.body}</div>
+            <div style={{ display: "flex", gap: 28, alignItems: "flex-start", flexWrap: "wrap" }}>
+              <div style={{ textAlign: "center", flex: "0 0 auto" }}>
+                <Donut
+                  size={132}
+                  caption="complete"
+                  total={Math.round((doneCount / steps.length) * 100)}
+                  segments={[
+                    { label: "Complete", value: doneCount, color: "var(--ofs-success)" },
+                    { label: "Remaining", value: steps.length - doneCount, color: "var(--ofs-border)" },
+                  ]}
+                />
+              </div>
+              <div className="cx-stack" style={{ flex: "1 1 420px", minWidth: 280 }}>
+                {steps.map((s, i) => (
+                  <div key={s.key} className="cx-row" style={{ alignItems: "flex-start", gap: 14, justifyContent: "space-between", padding: "12px 0", borderBottom: i < steps.length - 1 ? "1px solid var(--ofs-line)" : "none" }}>
+                    <div className="cx-row" style={{ alignItems: "flex-start", gap: 12 }}>
+                      <span className="cx-avatar" aria-hidden style={{ opacity: s.done ? 1 : 0.5, flex: "0 0 auto" }}>{s.done ? "✓" : i + 1}</span>
+                      <div>
+                        <div style={{ fontWeight: 600 }}>{s.title} {s.done ? <Badge kind="ok">Done</Badge> : null}</div>
+                        <div className="cx-muted" style={{ maxWidth: 560 }}>{s.body}</div>
+                      </div>
                     </div>
+                    <button className={`ofs-btn ofs-btn--sm ${s.done ? "ofs-btn--ghost" : "ofs-btn--primary"}`} onClick={() => navigate(s.to)}>
+                      {s.done ? "Review" : s.cta}
+                    </button>
                   </div>
-                  <button className={`ofs-btn ofs-btn--sm ${s.done ? "ofs-btn--ghost" : "ofs-btn--primary"}`} onClick={() => navigate(s.to)}>
-                    {s.done ? "Review" : s.cta}
-                  </button>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </Card>
 

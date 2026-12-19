@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useAuth } from "../auth.js";
-import { useHashRoute } from "../router.js";
+import { useHashRoute, navigate } from "../router.js";
 import { shortId } from "../format.js";
 
 export interface SubNavItem { to: string; label: string; icon: string }
@@ -162,7 +162,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <header className="cx-topbar">
         <a className="cx-brand" href="#/">
           <img src="/offensor-mark.svg" alt="Offensor" />
-          <span>Offensor</span>
+          <span>Offensor <span className="cx-brand__sub">Console</span></span>
         </a>
         <nav className="cx-switch" aria-label="Products">
           {products.map((p) => (
@@ -180,6 +180,12 @@ export function Shell({ children }: { children: ReactNode }) {
         </nav>
         <div className="cx-topbar__spacer" />
         <div className="cx-topbar__tools">
+          <button type="button" className="cx-cmdk" onClick={() => navigate("#/command/search")} title="Search across every product">
+            <span aria-hidden>⚲</span>
+            <span>Search</span>
+            <span className="cx-cmdk__spacer" />
+            <span className="cx-kbd" aria-hidden>/</span>
+          </button>
           <span className="cx-orgchip" title="Organisation">
             <span aria-hidden>⬡</span> {session ? shortId(session.orgId, 8) : "—"}
           </span>

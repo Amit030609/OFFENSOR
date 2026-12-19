@@ -109,6 +109,26 @@ export const motion = {
   base: "200ms",
   slow: "320ms",
   ease: "cubic-bezier(0.2, 0, 0, 1)",
+  easeOut: "cubic-bezier(0.16, 1, 0.3, 1)",
+  easeSpring: "cubic-bezier(0.34, 1.56, 0.64, 1)",
+} as const;
+
+/**
+ * Experience-layer effects (R1). Additive depth/signal/materiality built only
+ * on the verbatim brand palette — the iron accent as "signal" (glow), obsidian
+ * as layered depth, light surfaces with a refined focus ring. Mirrored in
+ * styles/tokens.css as --ofs-* custom properties.
+ */
+export const effects = {
+  accentStrong: "#E8341F",
+  accentSoft: "rgba(255, 61, 46, 0.12)",
+  accentGlow: "0 0 0 1px rgba(255, 61, 46, 0.35), 0 6px 24px rgba(255, 61, 46, 0.22)",
+  ring: "0 0 0 3px rgba(255, 61, 46, 0.18)",
+  gradIron: "linear-gradient(135deg, #FF5240 0%, #FF3D2E 45%, #E8341F 100%)",
+  gradObsidian: "linear-gradient(180deg, #121419 0%, #0A0B0E 100%)",
+  glassBg: "rgba(255, 255, 253, 0.72)",
+  blur: "saturate(180%) blur(14px)",
+  shadowHover: "0 10px 30px rgba(10, 11, 14, 0.10), 0 2px 6px rgba(10, 11, 14, 0.05)",
 } as const;
 
 // ---- WCAG contrast helpers (used by tokens tests) --------------------------
@@ -136,5 +156,5 @@ export function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-export const tokens = { palette, semantic, typography, spacing, radius, shadow, motion } as const;
+export const tokens = { palette, semantic, typography, spacing, radius, shadow, motion, effects } as const;
 export type Tokens = typeof tokens;
