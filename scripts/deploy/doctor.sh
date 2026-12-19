@@ -37,6 +37,11 @@ fly apps list || true
 line "managed postgres: create --help (flags vary by version)"
 fly mpg create --help 2>&1 | head -80 || echo "fly mpg not available in this flyctl"
 
+line "managed postgres: subcommands + user management"
+fly mpg --help 2>&1 | head -50 || true
+fly mpg users --help 2>&1 | head -40 || echo "no 'fly mpg users'"
+fly mpg user --help 2>&1 | head -40 || echo "no 'fly mpg user'"
+
 line "managed postgres: plans + pricing"
 fly mpg plans 2>&1 | head -40 || echo "fly mpg plans not available"
 fly mpg plans --org personal 2>&1 | head -40 || true
