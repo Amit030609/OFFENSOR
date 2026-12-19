@@ -1,0 +1,50 @@
+name: Fly Founder Recovery (email a Super Admin reset link)
+
+# Operator-triggered Founder Super Admin password recovery.
+# Dispatch only, confirm-gated. It:
+#   1. Deploys the current image (ships the recovery script; also brings the
+#      production machines up — no secrets are changed, config comes from the
+#      already-staged Fly secrets).
+#   2. Runs the recovery script INSIDE the container, which resolves the founder
+#      automatically, mints a single-use token, and EMAILS the reset link to the
+#      founder's own address via the platform's Resend provider.
+# The token is never printed, logged, or output anywhere — only emailed.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type RESET to confirm emailing a founder recovery link'
+        required: true
+        default: ''
+
+env:
+  FLY_APP: offensor-app
+  APP_SCALE: '2'
+  PUBLIC_URL: https://app.offensor.com
+
+jobs:
+  recover:
+    name: Email founder Super Admin reset link
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Make 'fly' available (runner installs the binary as 'flyctl')
+        run: sudo ln -sf "$(command -v flyctl)" /usr/local/bin/fly && fly version
+      - name: Confirm gate
+        run: |
+          if [ "${{ github.event.inputs.confirm }}" != "RESET" ]; then
+            echo "::error::Confirmation failed — type RESET to proceed."
+            exit 1
+          fi
+      - name: Deploy current image (ships recovery script; brings machines up)
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then echo "::error::FLY_API_TOKEN secret missing"; exit 1; fi
+          bash scripts/deploy/deploy.sh
+      - name: Email the founder a single-use recovery link (token only in inbox)
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          fly ssh console --app "$FLY_APP" -C "node scripts/platform-recovery-email.mjs"
