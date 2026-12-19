@@ -1,0 +1,51 @@
+name: Fly Revoke Token (compromised-credential response)
+
+# Revokes one Fly.io API token by its public ID (as shown by `fly tokens list`).
+# Dispatch only. Authenticates with the FLY_API_TOKEN deployment secret, never
+# with the token being revoked. Confirm-gated.
+on:
+  workflow_dispatch:
+    inputs:
+      token_id:
+        description: 'Fly token ID to revoke (from `fly tokens list`)'
+        required: true
+        default: ''
+      target_not_after:
+        description: 'Optional epoch not_after of the target, for the safety guard'
+        required: false
+        default: ''
+      confirm:
+        description: 'Type REVOKE to confirm'
+        required: true
+        default: ''
+
+jobs:
+  revoke:
+    name: Revoke a Fly API token by ID
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Make 'fly' available (runner installs the binary as 'flyctl')
+        run: sudo ln -sf "$(command -v flyctl)" /usr/local/bin/fly && fly version
+      - name: Confirm gate
+        run: |
+          if [ "${{ github.event.inputs.confirm }}" != "REVOKE" ]; then
+            echo "::error::Confirmation failed — type REVOKE to proceed."
+            exit 1
+          fi
+          if [ -z "${{ github.event.inputs.token_id }}" ]; then
+            echo "::error::token_id is required."
+            exit 1
+          fi
+      - name: Revoke token
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          REVOKE_TOKEN_ID: ${{ github.event.inputs.token_id }}
+          TARGET_NOT_AFTER: ${{ github.event.inputs.target_not_after }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "::error::FLY_API_TOKEN secret is not set."
+            exit 1
+          fi
+          bash scripts/deploy/revoke-token.sh
