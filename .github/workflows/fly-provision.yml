@@ -19,10 +19,10 @@ env:
   MPG_NAME: offensor-db
   MPG_PLAN: basic
   APP_SCALE: '2'
-  # Initial launch runs on the free Fly HTTPS hostname; the custom domain
-  # (app.offensor.com) is switched in by the domain workflow afterward.
-  PUBLIC_CONSOLE_URL: https://offensor-app.fly.dev
-  PUBLIC_URL: https://offensor-app.fly.dev
+  # Permanent domain is live (CNAME + Fly TLS cert issued, HTTPS verified).
+  # Email links and the readiness check both use the custom domain now.
+  PUBLIC_CONSOLE_URL: https://app.offensor.com
+  PUBLIC_URL: https://app.offensor.com
 
 jobs:
   provision:
