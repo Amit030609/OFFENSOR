@@ -31,6 +31,24 @@ jobs:
           FOUNDER_INITIAL_PASSWORD: ${{ secrets.FOUNDER_INITIAL_PASSWORD }}
           FOUNDER_DISPLAY_NAME: ${{ vars.FOUNDER_DISPLAY_NAME }}
         run: |
+          set -e
+          echo "--- current machines"
+          fly status --app "$FLY_APP" || true
+          # SSH needs a STARTED machine (HTTP auto-starts one, SSH does not), so
+          # start any stopped machine and wait for one to be running.
+          ids="$(fly machine list --app "$FLY_APP" --json 2>/dev/null \
+                 | python3 -c 'import sys,json;[print(x["id"]) for x in (json.load(sys.stdin) or [])]')"
+          [ -n "$ids" ] || { echo "::error::no machines found for $FLY_APP (deploy first)"; exit 1; }
+          for m in $ids; do echo "starting $m"; fly machine start "$m" --app "$FLY_APP" 2>/dev/null || true; done
+          started=0
+          for i in $(seq 1 40); do
+            started="$(fly machine list --app "$FLY_APP" --json 2>/dev/null \
+                       | python3 -c 'import sys,json;print(sum(1 for x in (json.load(sys.stdin) or []) if x.get("state")=="started"))')"
+            [ "${started:-0}" -ge 1 ] && break
+            sleep 4
+          done
+          [ "${started:-0}" -ge 1 ] || { echo "::error::no machine reached 'started' state"; exit 1; }
+          echo "--- machine(s) started; provisioning founder super admin"
           # Pass the founder values through the SSH environment; flyctl forwards
-          # -C command's process env. We export them on the remote via a wrapper.
+          # the -C command's process env. Neither value is echoed.
           fly ssh console --app "$FLY_APP" -C "/bin/sh -lc 'FOUNDER_EMAIL=\"$FOUNDER_EMAIL\" FOUNDER_INITIAL_PASSWORD=\"$FOUNDER_INITIAL_PASSWORD\" FOUNDER_DISPLAY_NAME=\"${FOUNDER_DISPLAY_NAME:-Founder}\" node /app/scripts/platform-bootstrap-provision.mjs'"
