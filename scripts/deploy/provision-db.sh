@@ -160,43 +160,53 @@ fi
 
 # ---- 5. grant schema privileges in the application database ----------------
 
-log "5. Grant least-privilege schema access in '$DB_NAME'"
-# Run as the cluster admin (default connect creds) inside the offensor DB so the
-# owner can create the schema and the app role can use it. Statements run
-# SEPARATELY (each is its own psql -c transaction) so an optional one that is
-# refused never rolls back the load-bearing grants. Table/column DML grants to
-# offensor_app are performed by the migrations (which run as the owner).
-conn_db() { fly mpg connect "$MID" --database "$DB_NAME" -c "$1" 2>&1 | grep -viE 'proxying|^\s*$' | head -8 || true; }
-conn_db "GRANT CONNECT ON DATABASE \"$DB_NAME\" TO $OWNER_USER"
+log "5. Least-privilege schema access + ownership in '$DB_NAME'"
+conn()    { fly mpg connect "$MID"                       -c "$1" 2>&1 | grep -viE 'proxying|^\s*$' | head -10 || true; }
+conn_db() { fly mpg connect "$MID" --database "$DB_NAME" -c "$1" 2>&1 | grep -viE 'proxying|^\s*$' | head -10 || true; }
+# Scalar query helper: prints just the value row (t/f/name), proxy noise stripped.
+val_db()  { fly mpg connect "$MID" --database "$DB_NAME" -c "$1" 2>/dev/null \
+             | grep -vE 'proxying|row\)|^\s*$|^-+$|^ *\?column' | sed -n '2p' | tr -d '[:space:]'; }
+
+echo "ownership + privilege diagnostics:"
+conn    "SELECT 'db_owner='||pg_get_userbyid(datdba) FROM pg_database WHERE datname='$DB_NAME'"
+conn_db "SELECT 'public_owner='||pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='public'"
+conn_db "SELECT 'owner_can_create_public='||has_schema_privilege('$OWNER_USER','public','CREATE')||' owner_can_create_db='||has_database_privilege('$OWNER_USER','$DB_NAME','CREATE')"
+conn_db "SELECT 'owner_memberships='||string_agg(g.rolname,',') FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.member JOIN pg_roles g ON g.oid=m.roleid WHERE r.rolname='$OWNER_USER'"
+
+# In PG15+ the public schema is owned by pg_database_owner, whose implicit member
+# is the database owner. Making $OWNER_USER own the database therefore gives it
+# full rights on public (CREATE included) without touching the managed roles.
+echo "attempting to make $OWNER_USER own database $DB_NAME (PG15 pg_database_owner path):"
+conn "ALTER DATABASE \"$DB_NAME\" OWNER TO $OWNER_USER"
+# Best-effort direct grants too (harmless if the ALTER above already sufficed).
 conn_db "GRANT CONNECT ON DATABASE \"$DB_NAME\" TO $APP_USER"
-conn_db "GRANT ALL ON SCHEMA public TO $OWNER_USER"
-conn_db "ALTER SCHEMA public OWNER TO $OWNER_USER"   # optional; owner is ideal in PG15+
 conn_db "GRANT USAGE ON SCHEMA public TO $APP_USER"
 
 # ---- 6. verify role attributes + owner can create schema objects -----------
 
-log "6. Verify dedicated roles are NON-superuser / NON-BYPASSRLS and owner can DDL"
+log "6. Verify roles are NON-superuser / NON-BYPASSRLS and owner can DDL"
 ATTRS="$(fly mpg connect "$MID" -c "
   SELECT rolname||' super='||rolsuper||' bypassrls='||rolbypassrls
   FROM pg_roles WHERE rolname IN ('$OWNER_USER','$APP_USER') ORDER BY 1
-" 2>/dev/null | grep -E "$OWNER_USER|$APP_USER" || true)"
+" 2>/dev/null | grep -E "$OWNER_USER|$APP_USER" | sed -E 's/^[[:space:]]+//' || true)"
 echo "$ATTRS"
 if echo "$ATTRS" | grep -qiE 'super=t|bypassrls=t'; then
   echo "SECURITY ERROR: a dedicated role is superuser or BYPASSRLS — tenant isolation would be broken"; exit 1
 fi
-if ! echo "$ATTRS" | grep -qiE "^$APP_USER super=f.*bypassrls=f"; then
-  echo "SECURITY ERROR: $APP_USER does not have super=false bypassrls=false"; exit 1
+if ! echo "$ATTRS" | grep -qiE "^$APP_USER super=false bypassrls=false"; then
+  echo "SECURITY ERROR: $APP_USER is not super=false bypassrls=false"; exit 1
+fi
+if ! echo "$ATTRS" | grep -qiE "^$OWNER_USER super=false bypassrls=false"; then
+  echo "SECURITY ERROR: $OWNER_USER is not super=false bypassrls=false"; exit 1
 fi
 echo "OK: $OWNER_USER and $APP_USER are non-superuser, non-BYPASSRLS (RLS applies to the app role)"
 
-# Migrations run as $OWNER_USER and CREATE tables in public; confirm it can.
-CANCREATE="$(fly mpg connect "$MID" --database "$DB_NAME" -c \
-  "SELECT has_schema_privilege('$OWNER_USER','public','CREATE')" 2>/dev/null \
-  | grep -iE '^\s*(t|f)\s*$' | tr -d '[:space:]' | head -1 || true)"
+# Migrations run as $OWNER_USER and CREATE tables in public; this is the gate.
+CANCREATE="$(val_db "SELECT has_schema_privilege('$OWNER_USER','public','CREATE')")"
 echo "$OWNER_USER has CREATE on public in $DB_NAME: ${CANCREATE:-unknown}"
 if [ "$CANCREATE" != "t" ]; then
   echo "ERROR: $OWNER_USER cannot create objects in $DB_NAME.public — migrations would fail at boot."
-  echo "       (schema grant did not take; see step 5 output above.)"
+  echo "       See the ownership diagnostics in step 5 above to choose the fix."
   exit 1
 fi
 echo "OK: $OWNER_USER can create schema objects — migrations will run at app boot"
