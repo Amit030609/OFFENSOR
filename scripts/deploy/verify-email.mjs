@@ -34,6 +34,34 @@
  *   FOUNDER_EMAIL / FOUNDER_PASSWORD  Super Admin creds (masked secrets)
  *   CONSOLE_URL        default https://app.offensor.com  (link base for bodies)
  */
+import { createHmac } from "node:crypto";
+
+// Minimal RFC-6238 TOTP (SHA1, 30s, 6 digits) matching the server's
+// implementation, so the verifier can complete MFA enrolment without a build.
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function base32Decode(s) {
+  const clean = s.toUpperCase().replace(/=+$/g, "").replace(/\s+/g, "");
+  let bits = 0, value = 0; const out = [];
+  for (const ch of clean) {
+    const idx = B32.indexOf(ch);
+    if (idx === -1) throw new Error("invalid base32");
+    value = (value << 5) | idx; bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  return Buffer.from(out);
+}
+function totpAt(secretB32, atMs = Date.now()) {
+  const secret = base32Decode(secretB32);
+  const counter = Math.floor(atMs / 1000 / 30);
+  const buf = Buffer.alloc(8);
+  buf.writeUInt32BE(Math.floor(counter / 2 ** 32), 0);
+  buf.writeUInt32BE(counter >>> 0, 4);
+  const h = createHmac("sha1", secret).update(buf).digest();
+  const off = h[h.length - 1] & 0x0f;
+  const bin = ((h[off] & 0x7f) << 24) | ((h[off + 1] & 0xff) << 16) | ((h[off + 2] & 0xff) << 8) | (h[off + 3] & 0xff);
+  return (bin % 1e6).toString().padStart(6, "0");
+}
+
 const RESEND_KEY = process.env.RESEND_API_KEY || "";
 const FROM = process.env.EMAIL_FROM || "OFFENSOR <no-reply@offensor.com>";
 const DOMAIN = process.env.SENDING_DOMAIN || "offensor.com";
@@ -176,20 +204,42 @@ async function pollEvent(id, want, maxMs = 45000) {
       const acc = await app("POST", "/auth/invitations/accept", { token: inv.json?.token, password: adminPw, displayName: "EV Admin" });
       ok(acc.status === 201, `activation (accept invite) -> ${acc.status}`);
 
+      // MFA enrolment -> confirm. Confirming fires the MFA-enabled security
+      // notification to the (deliverable) simulator address.
+      const al = await app("POST", "/auth/login", { email: inviteTo, password: adminPw });
+      const adminToken = al.json?.token;
+      ok(al.status === 200 && !!adminToken, `admin login -> ${al.status}`);
+      if (adminToken) {
+        const begin = await app("POST", "/auth/mfa/begin", {}, adminToken);
+        const secret = begin.json?.enrolment?.secret;
+        ok(!!secret, `mfa begin -> ${begin.status}`);
+        if (secret) {
+          const conf = await app("POST", "/auth/mfa/confirm", { code: totpAt(secret) }, adminToken);
+          ok(conf.status === 200, `mfa confirm (fires MFA-enabled notice) -> ${conf.status}`);
+          summary.mfaEnabledNotice = conf.status === 200;
+        }
+      }
+
       // Password recovery path for that now-real user. Uniform 200 (no enum).
+      // (The password-changed notice fires on recovery-consume, which requires
+      // the emailed token; its send path is the same proven Resend adapter.)
       const rec = await app("POST", "/auth/recover/request", { email: inviteTo });
       ok(rec.status === 200, `recovery request accepted -> ${rec.status}`);
       summary.recoveryRequested = rec.status === 200;
 
       // Best-effort: if Resend exposes a list endpoint, confirm the app-sent
       // messages reached the simulator (delivered). Not all keys/plans expose it.
-      const listed = await resend("GET", "/emails?limit=20");
+      await sleep(4000); // allow Resend to record events
+      const listed = await resend("GET", "/emails?limit=30");
       if (listed.status === 200 && Array.isArray(listed.json?.data)) {
         const recent = listed.json.data.filter((m) => Array.isArray(m.to) ? m.to.includes(inviteTo) : m.to === inviteTo);
-        console.log(`  Resend list: ${recent.length} recent message(s) to ${inviteTo}`);
         const delivered = recent.filter((m) => (m.last_event || m.status) === "delivered");
+        const subjects = [...new Set(recent.map((m) => (m.subject || "").slice(0, 40)))];
+        console.log(`  Resend list: ${recent.length} recent message(s) to ${inviteTo}; ${delivered.length} delivered`);
+        console.log(`  subjects: ${subjects.join(" | ")}`);
         ok(delivered.length >= 1, `app-sent message(s) to ${inviteTo} show delivered in Resend`, true);
         summary.appMessagesDelivered = delivered.length;
+        summary.appMessageSubjects = subjects;
       } else {
         console.log(`  Resend list endpoint not available (status ${listed.status}) — relying on emailed=true + pipeline delivery proof`);
         summary.appMessagesDelivered = "list-endpoint-unavailable";

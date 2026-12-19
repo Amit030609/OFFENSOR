@@ -114,3 +114,85 @@ export function buildRecoveryEmail(input: RecoveryEmailInput): EmailMessage {
   });
   return { to: input.to, subject, text, html, tags: { kind: "recovery" } };
 }
+
+export interface SecurityNoticeInput {
+  to: string;
+  /** Where the "if this wasn't you" recovery action points. */
+  recoveryUrl: string;
+  displayName?: string;
+  /** Optional UTC timestamp string for the event, for the body. */
+  whenUtc?: string;
+}
+
+/**
+ * Notification sent when multi-factor authentication is enabled on an account.
+ * Pure security hygiene: it confirms a sensitive change and gives the account
+ * holder an immediate recovery path if they did not make the change. Delivery
+ * is best-effort and never blocks the MFA operation itself.
+ */
+export function buildMfaEnabledEmail(input: SecurityNoticeInput): EmailMessage {
+  const greeting = input.displayName ? `Hi ${input.displayName},` : "Hello,";
+  const when = input.whenUtc ? ` (${input.whenUtc} UTC)` : "";
+  const subject = `Multi-factor authentication was enabled on your ${BRAND} account`;
+  const text = [
+    greeting,
+    "",
+    `Multi-factor authentication (MFA) was just enabled on your ${BRAND} account${when}.`,
+    "",
+    "If you did this, no action is needed — your account is now protected by an authenticator app.",
+    "",
+    "If you did NOT do this, your account may be at risk. Reset your password immediately:",
+    input.recoveryUrl,
+    "",
+    `— The ${BRAND} security team`,
+  ].join("\n");
+  const bodyHtml = [
+    `<p>${escapeHtml(greeting)}</p>`,
+    `<p><strong>Multi-factor authentication (MFA) was just enabled</strong> on your ${BRAND} account${escapeHtml(when)}.</p>`,
+    `<p>If you did this, no action is needed. If you did <strong>not</strong>, reset your password immediately:</p>`,
+  ].join("");
+  const html = layout({
+    heading: "MFA enabled on your account",
+    bodyHtml,
+    ctaLabel: "This wasn't me — reset password",
+    ctaUrl: input.recoveryUrl,
+    footer: "You are receiving this because MFA was enabled on your account. This is an automated security notification.",
+  });
+  return { to: input.to, subject, text, html, tags: { kind: "mfa-enabled" } };
+}
+
+/**
+ * Notification sent when an account password is changed (via recovery or a
+ * deliberate change). Confirms the change and offers an immediate recovery path
+ * if it was not the account holder. Delivery is best-effort.
+ */
+export function buildPasswordChangedEmail(input: SecurityNoticeInput): EmailMessage {
+  const greeting = input.displayName ? `Hi ${input.displayName},` : "Hello,";
+  const when = input.whenUtc ? ` (${input.whenUtc} UTC)` : "";
+  const subject = `Your ${BRAND} password was changed`;
+  const text = [
+    greeting,
+    "",
+    `The password for your ${BRAND} account was just changed${when}.`,
+    "",
+    "If you made this change, no action is needed.",
+    "",
+    "If you did NOT change it, recover your account immediately:",
+    input.recoveryUrl,
+    "",
+    `— The ${BRAND} security team`,
+  ].join("\n");
+  const bodyHtml = [
+    `<p>${escapeHtml(greeting)}</p>`,
+    `<p><strong>Your ${BRAND} password was just changed</strong>${escapeHtml(when)}.</p>`,
+    `<p>If you made this change, no action is needed. If you did <strong>not</strong>, recover your account immediately:</p>`,
+  ].join("");
+  const html = layout({
+    heading: "Your password was changed",
+    bodyHtml,
+    ctaLabel: "This wasn't me — recover account",
+    ctaUrl: input.recoveryUrl,
+    footer: "You are receiving this because your account password was changed. This is an automated security notification.",
+  });
+  return { to: input.to, subject, text, html, tags: { kind: "password-changed" } };
+}

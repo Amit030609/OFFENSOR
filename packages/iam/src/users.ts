@@ -212,6 +212,17 @@ export async function findUserByEmail(email: string): Promise<User | null> {
   });
 }
 
+/** Look up a user by id (control plane). Used for security notifications. */
+export async function findUserById(userId: UserIdT): Promise<User | null> {
+  return withAdmin(async (db) => {
+    const row = await db.maybeOne<UserRow>(
+      `SELECT id, email, display_name, status FROM users WHERE id = $1`,
+      [userId],
+    );
+    return row ? toUser(row) : null;
+  });
+}
+
 /** The role a user holds in a specific org, or null. Control plane (per-request authz). */
 export async function roleForUserInOrg(userId: UserIdT, orgId: OrgIdT): Promise<Role | null> {
   return withAdmin(async (db) => {
