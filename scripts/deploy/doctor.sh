@@ -39,8 +39,20 @@ fly mpg create --help 2>&1 | head -80 || echo "fly mpg not available in this fly
 
 line "managed postgres: subcommands + user management"
 fly mpg --help 2>&1 | head -50 || true
-fly mpg users --help 2>&1 | head -40 || echo "no 'fly mpg users'"
-fly mpg user --help 2>&1 | head -40 || echo "no 'fly mpg user'"
+fly mpg users create --help 2>&1 | head -40 || echo "no 'fly mpg users create'"
+fly mpg databases --help 2>&1 | head -30 || echo "no 'fly mpg databases'"
+fly mpg databases create --help 2>&1 | head -30 || true
+# Resolve the existing cluster and inspect its users/databases/status shape.
+MID="$(fly mpg list --org personal --json 2>/dev/null | python3 -c 'import sys,json
+try: d=json.load(sys.stdin)
+except Exception: d=[]
+print(next((c["id"] for c in (d if isinstance(d,list) else d.get("clusters",[])) if c.get("name")=="offensor-db"),""))' 2>/dev/null || true)"
+echo "cluster id: ${MID:-<none>}"
+if [ -n "$MID" ]; then
+  echo "--- users list ---"; fly mpg users list "$MID" 2>&1 | sed -E 's/(password|pass|:[^@/ ]+@)/<redacted>/gi' | head -20 || true
+  echo "--- databases list ---"; fly mpg databases list "$MID" 2>&1 | head -20 || true
+  echo "--- status --json (redacted) ---"; fly mpg status "$MID" --json 2>&1 | sed -E 's/(fm2_[A-Za-z0-9_,=+/.-]+|:[^@/"]+@)/<redacted>/g' | head -60 || true
+fi
 
 line "managed postgres: plans + pricing"
 fly mpg plans 2>&1 | head -40 || echo "fly mpg plans not available"
