@@ -26,6 +26,9 @@
   --ofs-accent: var(--ofs-iron);
   --ofs-accent-text: var(--ofs-card);
   --ofs-focus: var(--ofs-iron);
+  /* alias used by some inline styles as var(--ofs-muted, …); kept in step with
+     --ofs-text-muted so those usages theme correctly in light and dark. */
+  --ofs-muted: var(--ofs-text-muted);
 
   /* severity / status */
   --ofs-critical: #FF3D2E;
