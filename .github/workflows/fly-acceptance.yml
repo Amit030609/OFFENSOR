@@ -38,3 +38,25 @@ jobs:
           [ -n "$FOUNDER_EMAIL" ] || { echo "::error::FOUNDER_EMAIL secret missing"; exit 1; }
           [ -n "$FOUNDER_PASSWORD" ] || { echo "::error::FOUNDER_INITIAL_PASSWORD secret missing"; exit 1; }
           node scripts/deploy/prod-acceptance.mjs
+
+  email-verify:
+    name: Transactional email delivery verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify email delivery (Resend simulators + live app flows)
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          FOUNDER_EMAIL: ${{ secrets.FOUNDER_EMAIL }}
+          FOUNDER_PASSWORD: ${{ secrets.FOUNDER_INITIAL_PASSWORD }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          SENDING_DOMAIN: offensor.com
+          CONSOLE_URL: https://app.offensor.com
+          BASE: ${{ github.event.inputs.base }}
+        run: |
+          export EMAIL_FROM="${EMAIL_FROM:-OFFENSOR <no-reply@offensor.com>}"
+          [ -n "$RESEND_API_KEY" ] || { echo "::error::RESEND_API_KEY secret missing"; exit 1; }
+          node scripts/deploy/verify-email.mjs
