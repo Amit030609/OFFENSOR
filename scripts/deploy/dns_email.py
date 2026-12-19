@@ -40,6 +40,10 @@ def _req(method, url, token, body=None):
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("authorization", f"Bearer {token}")
     req.add_header("content-type", "application/json")
+    # api.resend.com sits behind Cloudflare, which 403s (error 1010) the default
+    # "Python-urllib" agent as a bot. Send a normal, generic client UA + Accept.
+    req.add_header("user-agent", "OFFENSOR-Deploy/1.0")
+    req.add_header("accept", "application/json")
 
     def _parse(raw, status):
         raw = raw or b""
