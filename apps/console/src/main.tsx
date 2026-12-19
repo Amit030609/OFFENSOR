@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@offensor/design-system/styles/offensor.css";
 import "./styles/console.css";
+import "./styles/environment.css";
 import { AuthProvider } from "./auth.js";
 import { App } from "./App.js";
 

@@ -2,31 +2,34 @@ import { useState } from "react";
 import { navigate } from "../../router.js";
 import { usePlatformAuth } from "../platformAuth.js";
 import { platformApi, PlatformApiError } from "../platformClient.js";
+import { EntryBackground } from "../../components/EntryBackground.js";
 
 function AuthShell({ title, sub, children, foot }: { title: string; sub: string; children: React.ReactNode; foot?: React.ReactNode }) {
   return (
-    <div className="cx-login">
-      <div className="cx-login__brandside">
-        <div className="cx-row" style={{ gap: 12 }}>
-          <img className="cx-login__mark" src="/offensor-mark.svg" alt="Offensor" />
-          <span style={{ fontWeight: 600, fontSize: 20 }}>Offensor</span>
-          <span className="cx-badge cx-badge--neutral" style={{ marginLeft: 6 }}>Platform</span>
+    <div className="cx-entry">
+      <div className="cx-entry__stage">
+        <EntryBackground />
+        <div className="cx-entry__grid" aria-hidden />
+        <div className="cx-entry__brand">
+          <img src="/offensor-mark.svg" alt="Offensor" />
+          <span>Offensor</span>
+          <span className="cx-badge cx-badge--neutral" style={{ marginLeft: 4 }}>Platform</span>
         </div>
         <div>
-          <div className="cx-eyebrow" style={{ color: "var(--ofs-iron)", marginBottom: 14 }}>FOUNDER CONTROL PLANE</div>
-          <div className="cx-login__tag">Super Admin control plane.</div>
-          <ul className="cx-login__pts" style={{ marginTop: 28 }}>
+          <div className="cx-entry__kicker">Founder Control Plane</div>
+          <div className="cx-entry__tag">The platform control centre.</div>
+          <ul className="cx-entry__pts">
             <li>Operate the platform: customers, users and access</li>
             <li>Separate, audited administration — isolated from customer data</li>
             <li>Secure single-use activation, MFA and session control</li>
           </ul>
         </div>
-        <div className="cx-login__status">
+        <div className="cx-entry__status">
           <span className="cx-live-dot" aria-hidden /> Isolated control plane · audited
         </div>
       </div>
-      <div className="cx-login__formside">
-        <div className="cx-login__card">
+      <div className="cx-entry__form">
+        <div className="cx-entry__card">
           <h1 className="cx-h1" style={{ marginBottom: 6 }}>{title}</h1>
           <p className="cx-sub" style={{ marginTop: 0 }}>{sub}</p>
           {children}

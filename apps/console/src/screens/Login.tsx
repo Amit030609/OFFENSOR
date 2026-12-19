@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../auth.js";
 import type { OrgOption } from "../api.js";
 import { navigate } from "../router.js";
+import { EntryBackground } from "../components/EntryBackground.js";
 
 export function Login() {
   const { login, expired, clearExpired } = useAuth();
@@ -34,28 +35,30 @@ export function Login() {
   }
 
   return (
-    <div className="cx-login">
-      <div className="cx-login__brandside">
-        <div className="cx-row" style={{ gap: 12 }}>
-          <img className="cx-login__mark" src="/offensor-mark.svg" alt="Offensor" />
-          <span style={{ fontWeight: 600, fontSize: 20 }}>Offensor</span>
+    <div className="cx-entry">
+      <div className="cx-entry__stage">
+        <EntryBackground />
+        <div className="cx-entry__grid" aria-hidden />
+        <div className="cx-entry__brand">
+          <img src="/offensor-mark.svg" alt="Offensor" />
+          <span>Offensor</span>
         </div>
         <div>
-          <div className="cx-eyebrow" style={{ color: "var(--ofs-iron)", marginBottom: 14 }}>SECURITY COMMAND PLATFORM</div>
-          <div className="cx-login__tag">We play the attacker. You win.</div>
-          <ul className="cx-login__pts" style={{ marginTop: 28 }}>
+          <div className="cx-entry__kicker">Security Command Platform</div>
+          <div className="cx-entry__tag">We play the attacker. You win.</div>
+          <ul className="cx-entry__pts">
             <li>Authorised assessment orchestration across six domains</li>
             <li>Signed, independently verifiable evidence</li>
             <li>Continuous validation, benchmarking and honest risk forecasting</li>
             <li>One Command Centre over your entire security posture</li>
           </ul>
         </div>
-        <div className="cx-login__status">
+        <div className="cx-entry__status">
           <span className="cx-live-dot" aria-hidden /> Platform operational · app.offensor.com
         </div>
       </div>
-      <div className="cx-login__formside">
-        <div className="cx-login__card">
+      <div className="cx-entry__form">
+        <div className="cx-entry__card">
           <h1 className="cx-h1" style={{ marginBottom: 6 }}>Sign in</h1>
           <p className="cx-sub" style={{ marginTop: 0 }}>Access your Offensor command console.</p>
 
