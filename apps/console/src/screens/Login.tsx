@@ -40,12 +40,19 @@ export function Login() {
           <img className="cx-login__mark" src="/offensor-mark.svg" alt="Offensor" />
           <span style={{ fontWeight: 600, fontSize: 20 }}>Offensor</span>
         </div>
-        <div className="cx-login__tag">The security command platform. We play the attacker. You win.</div>
-        <ul className="cx-login__pts">
-          <li>Authorised assessment orchestration across six domains</li>
-          <li>Signed, independently verifiable evidence</li>
-          <li>Continuous validation, benchmarking and honest risk forecasting</li>
-        </ul>
+        <div>
+          <div className="cx-eyebrow" style={{ color: "var(--ofs-iron)", marginBottom: 14 }}>SECURITY COMMAND PLATFORM</div>
+          <div className="cx-login__tag">We play the attacker. You win.</div>
+          <ul className="cx-login__pts" style={{ marginTop: 28 }}>
+            <li>Authorised assessment orchestration across six domains</li>
+            <li>Signed, independently verifiable evidence</li>
+            <li>Continuous validation, benchmarking and honest risk forecasting</li>
+            <li>One Command Centre over your entire security posture</li>
+          </ul>
+        </div>
+        <div className="cx-login__status">
+          <span className="cx-live-dot" aria-hidden /> Platform operational · app.offensor.com
+        </div>
       </div>
       <div className="cx-login__formside">
         <div className="cx-login__card">

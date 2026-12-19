@@ -62,15 +62,17 @@
 .ofs-btn:focus-visible { outline: 2px solid var(--ofs-focus); outline-offset: 2px; }
 .ofs-btn[disabled], .ofs-btn.is-disabled { opacity: 0.5; pointer-events: none; }
 
-/* Primary = iron accent with near-white label (bold for AA-large contrast). */
-.ofs-btn--primary { background: var(--ofs-accent); color: var(--ofs-accent-text); font-weight: var(--ofs-fw-semibold); }
-.ofs-btn--primary:hover { background: #E8341F; }
+/* Primary = iron accent with near-white label (bold for AA-large contrast).
+   The accent carries a subtle gradient and, on hover, a signal glow. */
+.ofs-btn--primary { background: var(--ofs-accent); background-image: var(--ofs-grad-iron); color: var(--ofs-accent-text); font-weight: var(--ofs-fw-semibold); box-shadow: 0 1px 2px rgba(10,11,14,0.12); }
+.ofs-btn--primary:hover { background: var(--ofs-accent-strong); background-image: var(--ofs-grad-iron); box-shadow: var(--ofs-accent-glow-sm), 0 2px 8px rgba(255,61,46,0.28); transform: translateY(-1px); }
+.ofs-btn--primary:active { transform: translateY(0); }
 
-.ofs-btn--inverse { background: var(--ofs-obsidian); color: var(--ofs-paper); }
-.ofs-btn--inverse:hover { background: #1b1d23; }
+.ofs-btn--inverse { background: var(--ofs-obsidian); background-image: var(--ofs-grad-obsidian); color: var(--ofs-paper); border-color: var(--ofs-dk-line-strong); }
+.ofs-btn--inverse:hover { background: #1b1d23; transform: translateY(-1px); box-shadow: var(--ofs-shadow-md); }
 
 .ofs-btn--ghost { background: transparent; color: var(--ofs-text); border-color: var(--ofs-border-strong); }
-.ofs-btn--ghost:hover { background: rgba(10, 11, 14, 0.04); }
+.ofs-btn--ghost:hover { background: rgba(10, 11, 14, 0.04); border-color: var(--ofs-text); }
 
 /* Danger = destructive, irreversible actions (e.g. tenant erasure). */
 .ofs-btn--danger { background: var(--ofs-danger, #c0392b); color: #fff; font-weight: var(--ofs-fw-semibold); border-color: transparent; }
@@ -81,11 +83,14 @@
 /* ---- Cards --------------------------------------------------------------- */
 .ofs-card {
   background: var(--ofs-surface);
+  background-image: var(--ofs-grad-surface);
   border: 1px solid var(--ofs-border);
   border-radius: var(--ofs-radius-lg);
   padding: var(--ofs-sp-6);
   box-shadow: var(--ofs-shadow-sm);
 }
+.ofs-card--interactive { transition: transform var(--ofs-motion-base) var(--ofs-ease-out), box-shadow var(--ofs-motion-base) var(--ofs-ease-out), border-color var(--ofs-motion-base) var(--ofs-ease-out); cursor: pointer; }
+.ofs-card--interactive:hover { transform: translateY(-2px); box-shadow: var(--ofs-shadow-hover); border-color: var(--ofs-border-strong); }
 .ofs-card__title { font-size: var(--ofs-fs-md); font-weight: var(--ofs-fw-semibold); margin: 0 0 var(--ofs-sp-2); }
 
 /* ---- Status / severity pills -------------------------------------------- */
@@ -143,8 +148,9 @@
 .ofs-input:focus, .ofs-select:focus, .ofs-textarea:focus {
   outline: none;
   border-color: var(--ofs-accent);
-  box-shadow: 0 0 0 3px rgba(255, 61, 46, 0.15);
+  box-shadow: var(--ofs-ring);
 }
+.ofs-input::placeholder, .ofs-textarea::placeholder { color: color-mix(in srgb, var(--ofs-text-muted) 70%, transparent); }
 
 /* ---- App shell / navigation --------------------------------------------- */
 .ofs-shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
