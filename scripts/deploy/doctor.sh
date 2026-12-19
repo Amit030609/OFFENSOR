@@ -25,6 +25,25 @@ fly version || true
 line "authenticated identity"
 fly auth whoami || true
 
+line "credential security audit (read-only; NO secret values printed)"
+# Safe fingerprint: sha256 of ONLY the first 40 chars of the active token.
+# A one-way hash of a partial value — reveals nothing usable — but lets us
+# compare off-line against the known-compromised token without ever printing,
+# committing, or transmitting any secret.
+printf 'active FLY_API_TOKEN fingerprint sha256(first40): %s\n' \
+  "$(printf %s "${FLY_API_TOKEN:0:40}" | sha256sum | cut -d" " -f1)"
+echo "--- fly tokens --help ---"; fly tokens --help 2>&1 | head -40 || true
+echo "--- fly tokens list ---"; fly tokens list 2>&1 | head -80 || true
+echo "--- fly tokens list --json (ids/names/created/last-used; no secrets) ---"
+fly tokens list --json 2>&1 | python3 -c 'import sys,json
+try: d=json.load(sys.stdin)
+except Exception as e: print("no-json:",e); sys.exit(0)
+rows = d if isinstance(d,list) else (d.get("data") or d.get("tokens") or [])
+for t in rows:
+    if isinstance(t,dict):
+        print({k:t.get(k) for k in ("id","name","type","created_at","createdAt","expires_at","last_used_at","lastUsedAt","profile","org","organization") if k in t})' 2>&1 | head -80 || true
+echo "--- fly tokens list --org personal ---"; fly tokens list --org personal 2>&1 | head -40 || true
+
 line "organizations"
 fly orgs list || true
 
