@@ -96,6 +96,15 @@ const uniq = Date.now().toString(36);
   const p2t = await call("GET", "/me", null, pt);
   ok(p2t.status === 401 || p2t.status === 403, `platform token blocked at /me -> ${p2t.status}`);
 
+  // Clean up after ourselves: soft-close the test org (reversible; preserves
+  // audit + tenant data). Best-effort — never affects the pass/fail result.
+  try {
+    if (orgId) {
+      const close = await call("POST", `/platform/organizations/${orgId}/status`, { status: "closed" }, pt);
+      console.log(`  (acceptance test org soft-closed -> ${close.status})`);
+    }
+  } catch (e) { console.log("  (cleanup skipped:", e?.message || e, ")"); }
+
   console.log(`\n== PRODUCTION ACCEPTANCE: ${pass} passed, ${fail} failed ==`);
   process.exit(fail === 0 ? 0 : 1);
 })().catch((e) => { console.error("ACCEPTANCE ERROR", e); process.exit(2); });

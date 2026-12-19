@@ -12,6 +12,10 @@ on:
         description: 'API base URL'
         required: false
         default: 'https://app.offensor.com/api'
+      housekeep:
+        description: 'Run production housekeeping (soft-close leftover test orgs, verify founder + monitoring + backups)'
+        required: false
+        default: 'false'
 
 jobs:
   acceptance:
@@ -60,3 +64,50 @@ jobs:
           export EMAIL_FROM="${EMAIL_FROM:-OFFENSOR <no-reply@offensor.com>}"
           [ -n "$RESEND_API_KEY" ] || { echo "::error::RESEND_API_KEY secret missing"; exit 1; }
           node scripts/deploy/verify-email.mjs
+
+  housekeeping:
+    name: Production housekeeping
+    if: ${{ github.event.inputs.housekeep == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Founder intact + test-org cleanup + monitoring
+        env:
+          BASE: ${{ github.event.inputs.base }}
+          FOUNDER_EMAIL: ${{ secrets.FOUNDER_EMAIL }}
+          FOUNDER_PASSWORD: ${{ secrets.FOUNDER_INITIAL_PASSWORD }}
+        run: |
+          [ -n "$FOUNDER_EMAIL" ] || { echo "::error::FOUNDER_EMAIL secret missing"; exit 1; }
+          node scripts/deploy/housekeeping.mjs
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Make 'fly' available
+        run: sudo ln -sf "$(command -v flyctl)" /usr/local/bin/fly && fly version
+      - name: Managed Postgres backup posture (informational)
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set +e
+          CID=vmkq6093w7k035ln
+          echo "== MPG cluster status (backup/retention fields if exposed) =="
+          fly mpg status "$CID" --json 2>/dev/null | python3 -c '
+import sys,json
+try:
+    d=json.load(sys.stdin)
+except Exception as e:
+    print("status json unavailable:", e); sys.exit(0)
+keys=[k for k in d.keys()]
+print("status keys:", keys)
+for k in ("plan","region","status","backup","backups","retention","pitr","disk","volume"):
+    if k in d: print(f"  {k}: {d[k]}")
+' 2>/dev/null
+          echo "== MPG backups subcommand (if available) =="
+          fly mpg backups list "$CID" 2>&1 | head -20 || true
+          echo "== Note =="
+          echo "Fly Managed Postgres (plan: basic) runs platform-managed automated"
+          echo "backups; exact schedule/retention is shown in the Fly dashboard for"
+          echo "cluster $CID. This step reports what the CLI exposes; it does not"
+          echo "fabricate a schedule."
+          exit 0
