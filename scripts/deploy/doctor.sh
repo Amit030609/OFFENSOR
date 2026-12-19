@@ -7,6 +7,18 @@ set -uo pipefail
 
 line() { printf '\n========== %s ==========\n' "$1"; }
 
+line "token shape (value never printed)"
+# Safe diagnostics only: length and scheme. Never echoes the secret itself.
+printf 'FLY_API_TOKEN length: %s\n' "${#FLY_API_TOKEN}"
+case "${FLY_API_TOKEN:-}" in
+  "FlyV1 "*)  echo "scheme: FlyV1 macaroon (expected for 'fly tokens'/deploy tokens)";;
+  "FlyV1"*)   echo "scheme: starts 'FlyV1' but no space after — likely malformed/truncated";;
+  "fo1_"*)    echo "scheme: fo1_ (OAuth-style)";;
+  "fm2_"*)    echo "scheme: fm2_ (macaroon body WITHOUT the leading 'FlyV1 ' prefix — likely incomplete)";;
+  "")         echo "scheme: EMPTY";;
+  *)          echo "scheme: unrecognised prefix (not a standard Fly token)";;
+esac
+
 line "flyctl version"
 fly version || true
 
