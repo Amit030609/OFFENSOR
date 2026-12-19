@@ -19,6 +19,8 @@ env:
   MPG_NAME: offensor-db
   MPG_PLAN: basic
   APP_SCALE: '2'
+  # Permanent domain is live (CNAME + Fly TLS cert issued, HTTPS verified).
+  # Email links and the readiness check both use the custom domain now.
   PUBLIC_CONSOLE_URL: https://app.offensor.com
   PUBLIC_URL: https://app.offensor.com
 
@@ -29,6 +31,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Make 'fly' available (runner installs the binary as 'flyctl')
+        run: sudo ln -sf "$(command -v flyctl)" /usr/local/bin/fly && fly version
 
       - name: Guard
         run: |
@@ -55,15 +59,14 @@ jobs:
           export EMAIL_FROM="${EMAIL_FROM:-OFFENSOR <no-reply@offensor.com>}"
           bash scripts/deploy/provision-app.sh
 
-      - name: Provision Managed Postgres + bootstrap roles
+      - name: Provision Managed Postgres + dedicated RLS roles
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           FLY_ORG: ${{ vars.FLY_ORG }}
         run: |
           export FLY_ORG="${FLY_ORG:-personal}"
-          # DB passwords are generated here and never leave the runner/Fly secrets.
-          export DB_OWNER_PASSWORD="$(openssl rand -base64 24 | tr -d '/+=' | head -c 32)"
-          export DB_APP_PASSWORD="$(openssl rand -base64 24 | tr -d '/+=' | head -c 32)"
+          # Role passwords are MPG-managed; provision-db.sh harvests them via
+          # 'fly mpg attach' into a 0600 temp file and never logs them.
           bash scripts/deploy/provision-db.sh
 
       - name: Deploy

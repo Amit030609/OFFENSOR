@@ -59,6 +59,7 @@ import {
   disableUserMfa,
   userMfaState,
   consumeCustomerRecovery,
+  findUserById,
   initCustomerRecovery,
   InvitationError,
   RecoveryError,
@@ -69,8 +70,11 @@ import {
   senderFromEnv,
   buildInvitationEmail,
   buildRecoveryEmail,
+  buildMfaEnabledEmail,
+  buildPasswordChangedEmail,
   activationUrl,
   recoveryUrl,
+  consoleBaseUrl,
   type EmailSender,
 } from "@offensor/notify";
 import {
@@ -973,6 +977,20 @@ export function buildRouter(services: AppServices): Router {
         const result = await consumeCustomerRecovery(reqStr(b, "token"), reqStr(b, "newPassword"));
         // Revoke any live sessions for the account whose password just changed.
         await services.sessions.revokeAllForUser(result.userId);
+        // Best-effort security notification. Never blocks the reset.
+        try {
+          const u = await findUserById(result.userId);
+          if (u) {
+            await services.email.send(buildPasswordChangedEmail({
+              to: u.email,
+              displayName: u.displayName,
+              recoveryUrl: `${consoleBaseUrl()}/#/recover`,
+              whenUtc: new Date().toISOString(),
+            }));
+          }
+        } catch (err) {
+          services.logger.warn("password-changed notification failed", { error: err instanceof Error ? err.message : String(err) });
+        }
         return json(200, { status: "reset" });
       } catch (e) {
         if (e instanceof RecoveryError) {
@@ -1320,6 +1338,20 @@ export function buildRouter(services: AppServices): Router {
     handler: authed(async (ctx) => {
       const b = asRecord(ctx.body);
       await confirmUserMfaEnrolment(ctx.auth.userId, reqStr(b, "code"));
+      // Best-effort security notification. Never blocks the MFA operation.
+      try {
+        const u = await findUserById(ctx.auth.userId);
+        if (u) {
+          await services.email.send(buildMfaEnabledEmail({
+            to: u.email,
+            displayName: u.displayName,
+            recoveryUrl: `${consoleBaseUrl()}/#/recover`,
+            whenUtc: new Date().toISOString(),
+          }));
+        }
+      } catch (err) {
+        services.logger.warn("mfa-enabled notification failed", { error: err instanceof Error ? err.message : String(err) });
+      }
       return json(200, { mfa: { enabled: true, pending: false } });
     }),
   });

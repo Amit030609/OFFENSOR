@@ -20,10 +20,15 @@ set -euo pipefail
 log() { printf '\n--- %s\n' "$1"; }
 
 log "1. Ensure app '$FLY_APP' exists"
-if fly apps list --json 2>/dev/null | grep -q "\"Name\": *\"$FLY_APP\"\|\"name\": *\"$FLY_APP\""; then
+# App-scoped check so an organization-scoped token (which cannot enumerate all
+# orgs via 'apps list') still works. Create only if the app is genuinely absent,
+# and tolerate a race where it already exists.
+if fly status --app "$FLY_APP" >/dev/null 2>&1; then
   echo "app exists"
 else
-  fly apps create "$FLY_APP" --org "$FLY_ORG"
+  fly apps create "$FLY_APP" --org "$FLY_ORG" \
+    || fly status --app "$FLY_APP" >/dev/null 2>&1 \
+    || { echo "ERROR: could not create or find app '$FLY_APP' (name may be taken globally, or the token lacks org create rights)"; exit 1; }
 fi
 
 # Names of secrets already set (values are never exposed by Fly).

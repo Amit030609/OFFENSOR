@@ -12,7 +12,10 @@ on:
 env:
   FLY_APP: offensor-app
   APP_SCALE: '2'
-  PUBLIC_URL: https://app.offensor.com
+  # Launch on the free Fly hostname; the custom domain (app.offensor.com) is
+  # switched in later by the domain workflow. deploy.sh uses this only for its
+  # post-deploy readiness check.
+  PUBLIC_URL: https://offensor-app.fly.dev
 
 jobs:
   deploy:
@@ -23,6 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Make 'fly' available (runner installs the binary as 'flyctl')
+        run: sudo ln -sf "$(command -v flyctl)" /usr/local/bin/fly && fly version
       - name: Deploy
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

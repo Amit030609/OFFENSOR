@@ -12,6 +12,10 @@ on:
         description: 'API base URL'
         required: false
         default: 'https://app.offensor.com/api'
+      housekeep:
+        description: 'Run production housekeeping (soft-close leftover test orgs, verify founder + monitoring + backups)'
+        required: false
+        default: 'false'
 
 jobs:
   acceptance:
@@ -38,3 +42,64 @@ jobs:
           [ -n "$FOUNDER_EMAIL" ] || { echo "::error::FOUNDER_EMAIL secret missing"; exit 1; }
           [ -n "$FOUNDER_PASSWORD" ] || { echo "::error::FOUNDER_INITIAL_PASSWORD secret missing"; exit 1; }
           node scripts/deploy/prod-acceptance.mjs
+
+  email-verify:
+    name: Transactional email delivery verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify email delivery (Resend simulators + live app flows)
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          FOUNDER_EMAIL: ${{ secrets.FOUNDER_EMAIL }}
+          FOUNDER_PASSWORD: ${{ secrets.FOUNDER_INITIAL_PASSWORD }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          SENDING_DOMAIN: offensor.com
+          CONSOLE_URL: https://app.offensor.com
+          BASE: ${{ github.event.inputs.base }}
+        run: |
+          export EMAIL_FROM="${EMAIL_FROM:-OFFENSOR <no-reply@offensor.com>}"
+          [ -n "$RESEND_API_KEY" ] || { echo "::error::RESEND_API_KEY secret missing"; exit 1; }
+          node scripts/deploy/verify-email.mjs
+
+  housekeeping:
+    name: Production housekeeping
+    if: ${{ github.event.inputs.housekeep == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Founder intact + test-org cleanup + monitoring
+        env:
+          BASE: ${{ github.event.inputs.base }}
+          FOUNDER_EMAIL: ${{ secrets.FOUNDER_EMAIL }}
+          FOUNDER_PASSWORD: ${{ secrets.FOUNDER_INITIAL_PASSWORD }}
+        run: |
+          [ -n "$FOUNDER_EMAIL" ] || { echo "::error::FOUNDER_EMAIL secret missing"; exit 1; }
+          node scripts/deploy/housekeeping.mjs
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Make 'fly' available
+        run: sudo ln -sf "$(command -v flyctl)" /usr/local/bin/fly && fly version
+      - name: Managed Postgres backup posture (informational)
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set +e
+          CID=vmkq6093w7k035ln
+          echo "== MPG cluster status (backup/retention fields if exposed) =="
+          fly mpg status "$CID" --json 2>/dev/null | head -60 || echo "status json unavailable via CLI"
+          echo "== MPG backups subcommand (if available) =="
+          fly mpg backups list "$CID" 2>&1 | head -20 || true
+          echo "== MPG help (discover backup-related commands) =="
+          fly mpg --help 2>&1 | grep -iE "backup|restore|snapshot" || echo "(no backup subcommand surfaced by CLI)"
+          echo "== Note =="
+          echo "Fly Managed Postgres (plan: basic) runs platform-managed automated"
+          echo "backups; exact schedule/retention is shown in the Fly dashboard for"
+          echo "cluster $CID. This step reports only what the CLI exposes; it does"
+          echo "not fabricate a schedule."
+          exit 0

@@ -40,11 +40,25 @@ def _req(method, url, token, body=None):
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("authorization", f"Bearer {token}")
     req.add_header("content-type", "application/json")
+    # api.resend.com sits behind Cloudflare, which 403s (error 1010) the default
+    # "Python-urllib" agent as a bot. Send a normal, generic client UA + Accept.
+    req.add_header("user-agent", "OFFENSOR-Deploy/1.0")
+    req.add_header("accept", "application/json")
+
+    def _parse(raw, status):
+        raw = raw or b""
+        try:
+            return status, json.loads(raw or b"{}")
+        except Exception:
+            # Non-JSON error body (e.g. plain text / HTML). Surface a safe snippet
+            # instead of crashing, so the caller can report the real status.
+            return status, {"_status": status, "_raw": raw.decode("utf-8", "replace")[:300]}
+
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            return r.status, json.loads(r.read() or b"{}")
+            return _parse(r.read(), r.status)
     except urllib.error.HTTPError as e:
-        return e.code, json.loads(e.read() or b"{}")
+        return _parse(e.read(), e.code)
 
 
 def cf_zone_id(token, zone):
@@ -83,8 +97,17 @@ def cf_upsert(token, zone_id, rtype, name, content, priority=None):
 
 def resend_domain(token, domain):
     """Return the Resend domain object, creating it if needed."""
-    _, body = _req("GET", f"{RS}/domains", token)
-    for d in (body.get("data") or body.get("domains") or []):
+    st, body = _req("GET", f"{RS}/domains", token)
+    if st >= 300:
+        msg = body.get("message") or body.get("error") or body.get("_raw") or body
+        if st in (401, 403):
+            raise SystemExit(
+                f"Resend: GET /domains -> HTTP {st} ({msg}). The RESEND_API_KEY "
+                f"likely lacks domain-management permission — recreate it with "
+                f"'Full access' and update the RESEND_API_KEY secret.")
+        raise SystemExit(f"Resend: GET /domains -> HTTP {st} ({msg})")
+    data = body if isinstance(body, list) else (body.get("data") or body.get("domains") or [])
+    for d in (data or []):
         if d.get("name") == domain:
             _, full = _req("GET", f"{RS}/domains/{d['id']}", token)
             return full

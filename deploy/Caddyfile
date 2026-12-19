@@ -10,6 +10,18 @@
 :8080 {
 	encode zstd gzip
 
+	# Canonical domain. Browser traffic that still arrives on the temporary Fly
+	# hostname is permanently redirected to app.offensor.com so customers always
+	# land on the branded domain. API traffic is NOT redirected, so health checks
+	# and any API clients keep working on either hostname.
+	@flyweb {
+		host offensor-app.fly.dev
+		not path /api/*
+	}
+	handle @flyweb {
+		redir https://app.offensor.com{uri} permanent
+	}
+
 	# API: strip the /api prefix and forward to the Node gateway in this container.
 	handle_path /api/* {
 		reverse_proxy 127.0.0.1:8081

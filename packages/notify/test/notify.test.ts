@@ -6,6 +6,8 @@ import {
   ResendEmailSender,
   buildInvitationEmail,
   buildRecoveryEmail,
+  buildMfaEnabledEmail,
+  buildPasswordChangedEmail,
   escapeHtml,
   senderFromEnv,
   activationUrl,
@@ -85,6 +87,29 @@ describe("templates", () => {
     expect(msg.text).toContain("https://app.offensor.com/#/recover?token=xyz");
     expect(msg.text).toContain("expires in 1 hour");
     expect(msg.text.toLowerCase()).toContain("clear multi-factor");
+  });
+
+  it("mfa-enabled notice names the event, offers a recovery path, and is tagged", () => {
+    const msg = buildMfaEnabledEmail({ to: "u@c.com", recoveryUrl: "https://app.offensor.com/#/recover", displayName: "Sam", whenUtc: "2026-12-19T07:00:00.000Z" });
+    expect(msg.subject.toLowerCase()).toContain("multi-factor");
+    expect(msg.text.toLowerCase()).toContain("enabled");
+    expect(msg.text).toContain("https://app.offensor.com/#/recover");
+    expect(msg.html).toContain("https://app.offensor.com/#/recover");
+    expect(msg.tags?.kind).toBe("mfa-enabled");
+  });
+
+  it("password-changed notice names the event, offers recovery, and is tagged", () => {
+    const msg = buildPasswordChangedEmail({ to: "u@c.com", recoveryUrl: "https://app.offensor.com/#/recover", whenUtc: "2026-12-19T07:00:00.000Z" });
+    expect(msg.subject.toLowerCase()).toContain("password");
+    expect(msg.text.toLowerCase()).toContain("changed");
+    expect(msg.text).toContain("https://app.offensor.com/#/recover");
+    expect(msg.tags?.kind).toBe("password-changed");
+  });
+
+  it("security notices escape interpolated display names", () => {
+    const msg = buildMfaEnabledEmail({ to: "x@y.com", recoveryUrl: "https://app/x", displayName: "<b>x</b>" });
+    expect(msg.html).not.toContain("<b>x</b>");
+    expect(msg.html).toContain("&lt;b&gt;");
   });
 
   it("escapes HTML in interpolated values to prevent injection", () => {
