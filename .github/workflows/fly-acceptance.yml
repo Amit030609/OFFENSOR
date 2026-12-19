@@ -92,22 +92,14 @@ jobs:
           set +e
           CID=vmkq6093w7k035ln
           echo "== MPG cluster status (backup/retention fields if exposed) =="
-          fly mpg status "$CID" --json 2>/dev/null | python3 -c '
-import sys,json
-try:
-    d=json.load(sys.stdin)
-except Exception as e:
-    print("status json unavailable:", e); sys.exit(0)
-keys=[k for k in d.keys()]
-print("status keys:", keys)
-for k in ("plan","region","status","backup","backups","retention","pitr","disk","volume"):
-    if k in d: print(f"  {k}: {d[k]}")
-' 2>/dev/null
+          fly mpg status "$CID" --json 2>/dev/null | head -60 || echo "status json unavailable via CLI"
           echo "== MPG backups subcommand (if available) =="
           fly mpg backups list "$CID" 2>&1 | head -20 || true
+          echo "== MPG help (discover backup-related commands) =="
+          fly mpg --help 2>&1 | grep -iE "backup|restore|snapshot" || echo "(no backup subcommand surfaced by CLI)"
           echo "== Note =="
           echo "Fly Managed Postgres (plan: basic) runs platform-managed automated"
           echo "backups; exact schedule/retention is shown in the Fly dashboard for"
-          echo "cluster $CID. This step reports what the CLI exposes; it does not"
-          echo "fabricate a schedule."
+          echo "cluster $CID. This step reports only what the CLI exposes; it does"
+          echo "not fabricate a schedule."
           exit 0
