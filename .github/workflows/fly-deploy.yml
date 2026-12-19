@@ -23,6 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Make 'fly' available (runner installs the binary as 'flyctl')
+        run: sudo ln -sf "$(command -v flyctl)" /usr/local/bin/fly && fly version
       - name: Deploy
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Make 'fly' available (runner installs the binary as 'flyctl')
+        run: sudo ln -sf "$(command -v flyctl)" /usr/local/bin/fly && fly version
       - name: Guard
         run: |
           [ -n "${{ secrets.FLY_API_TOKEN }}" ] || { echo "::error::FLY_API_TOKEN missing"; exit 1; }
